@@ -1,0 +1,68 @@
+<!-- title: Bootstrap and self-hosting -->
+<p class="lead">ocaml4j can build OCaml itself. Starting from the source release and a JDK,
+it builds the whole OCaml 5.5.2 toolchain on the JVM, then the JVM compiler, which then
+compiles itself.</p>
+
+<h2>Two paths</h2>
+<ul>
+  <li><strong>With native OCaml</strong> (the usual development setup): an opam switch with
+  OCaml 5.5.2 builds ocamljc, and the JVM runs everything else. See
+  <a href="getting-started.html#build-from-source">Build from source</a>.</li>
+  <li><strong>Without native OCaml</strong>: only a JDK, Maven, make and a shell. The steps
+  below.</li>
+</ul>
+
+<h2>Bootstrapping the toolchain</h2>
+<pre><code>scripts/capped.sh -m 6G -t 1200 mvn -DskipTests package
+bin/ocamlj toolchain bootstrap         <span class="c"># about 25 minutes</span>
+bin/ocamlj toolchain check             <span class="c"># exercises the installed tools</span>
+export PATH=$PWD/toolchain/target/ocaml-5.5.2/bin:$PATH
+ocamlc hello.ml -o hello &amp;&amp; ./hello    <span class="c"># compiled and run on the JVM</span></code></pre>
+<p>The bootstrap builds the compiler, the standard library, the tools (<code>ocamldep</code>,
+<code>ocamllex</code>, <code>ocamlyacc</code>, <code>ocamldoc</code> and the others), the
+toplevel and the bundled libraries. How it works:</p>
+<ol>
+  <li><strong>Source.</strong> The release tarball, checked against its SHA-256.</li>
+  <li><strong>No configure.</strong> <code>configure</code> needs a C compiler. Its output for
+  a bytecode-only build is checked in and copied over the source.</li>
+  <li><strong>The build runs on the JVM.</strong> The Makefile's <code>boot/ocamlrun</code> is
+  a script that runs bytecode on <code>ocamlj</code>. The Makefile targets are upstream's,
+  starting from the distribution's own <code>boot/ocamlc</code>. The C runtime is not built,
+  because ocaml4j is the runtime.</li>
+  <li><strong>ocamlyacc as WebAssembly.</strong> The build needs <code>ocamlyacc</code>, a C
+  program. It is shipped compiled to WebAssembly and runs on GraalWasm. Its output is
+  byte-identical to the native one.</li>
+  <li><strong>Install</strong> with upstream's <code>make install</code>, plus launchers so that
+  the tools, and the programs they build, run on the JVM.</li>
+</ol>
+<p><code>--fixpoint</code> adds upstream's <code>make bootstrap</code> check. The new compiler
+rebuilds itself twice, and the last two compilers are identical. This takes about an hour on the
+JVM. Linux x86-64 has a checked-in configuration.</p>
+
+<h2>Self-hosting the compiler</h2>
+<pre><code>backend/selfhost.sh --fixpoint
+backend/_build/selfhost/jvm3/ocamljc -help</code></pre>
+<ol>
+  <li><strong>Stage 1.</strong> The bootstrapped <code>ocamlc</code> compiles ocamljc to
+  bytecode. On the interpreter, it compiles the standard library to Java.</li>
+  <li><strong>Stage 2.</strong> The bytecode ocamljc compiles compiler-libs (192 units) and
+  itself to JVM classes.</li>
+  <li><strong>Stage 3.</strong> The JVM ocamljc compiles compiler-libs and itself again, in 17
+  seconds.</li>
+  <li><strong><code>--fixpoint</code></strong>: stage 3 compiles itself once more. Stages 3 and
+  4 are identical.</li>
+</ol>
+<p>The whole run takes about 12 minutes. Stage 3's output is byte for byte what the natively
+built ocamljc produces, and all differential tests pass when compiled by it.</p>
+
+<h2>Dune, menhir and ppx on the JVM</h2>
+<p><code>scripts/build-jvm-toolchain.sh</code> builds a bundle of the OCaml build ecosystem as
+bytecode on the JVM: dune, menhir and a ppx driver. With it, a project that uses ppx derivers, a
+menhir grammar and an ocamllex lexer builds on a machine that has only a JDK. See the
+<a href="examples.html#jvm-toolchain">jvm-toolchain</a> example.</p>
+
+<h2>Speed</h2>
+<p>The JVM bootstrap takes about 26 minutes, against about one minute natively, because much of
+the toolchain's work is cold code that the JIT never warms up for. One JVM ocamljc invocation
+costs about 1.3 s, mostly start-up. A persistent compile server or an AOT cache would remove
+most of that.</p>

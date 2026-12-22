@@ -1,0 +1,15 @@
+# Flagship example: an HTTP server on Netty, with handlers written in OCaml.
+[project]
+name    = "org.ocaml4j.examples/netty-http"
+version = "0.1.0"
+main    = "src/main"
+
+[maven]
+"io.netty:netty-codec-http" = "4.1.115.Final"
+"io.netty:netty-transport"  = "4.1.115.Final"
+
+[opam]
+yojson = "*"
+
+[build]
+opam-switch = "ocamlj-compat"

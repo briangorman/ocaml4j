@@ -1,0 +1,11 @@
+# Test project for typed bindings (M5): one check per feature of the generator.
+[project]
+name    = "org.ocaml4j.examples/bindgen-tour"
+version = "0.1.0"
+main    = "test/test_tour"
+
+[bindgen]
+nullable = ["java.lang.System.getenv"]
+
+[build]
+opam-switch = "ocamlj-compat"

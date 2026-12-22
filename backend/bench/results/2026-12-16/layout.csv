@@ -1,0 +1,20 @@
+layout,objects,shallow_bytes,extra_bytes,total_bytes
+Long,1,24,0,24
+Double,1,24,0,24
+Block1,1,24,0,24
+Block2,1,32,0,32
+Block2 + distinct Long,2,32,24,56
+TRec.R2_1,1,32,0,32
+TRec.R2_3,1,40,0,40
+LongRef,1,32,0,32
+FRec3,1,40,0,40
+FloatBlock + double[3],2,16,40,56
+MlString + byte[16],2,16,32,48
+ArrayBlock + Object[4],2,24,32,56
+Clo + Object[4],2,32,32,64
+ArrayBlock + long[4],2,24,48,72
+boolean[4],1,24,0,24
+ArrayBlock + long[8],2,24,80,104
+boolean[8],1,24,0,24
+ArrayBlock + long[5000],2,24,40016,40040
+boolean[5000],1,5016,0,5016

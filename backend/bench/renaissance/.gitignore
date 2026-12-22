@@ -1,0 +1,4 @@
+# copied in by run.sh build
+benchmarks/ocaml4j/lib/
+# per-run logs; the CSV, JSON and summary.md are kept
+results/*/*.log

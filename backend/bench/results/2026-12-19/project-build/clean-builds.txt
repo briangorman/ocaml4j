@@ -1,0 +1,6 @@
+seq-f1: 3.98 s wall, 8.02 user, 1.76 sys
+seq-f2: 4.03 s wall, 8.40 user, 1.79 sys
+seq-f3: 3.99 s wall, 7.83 user, 1.74 sys
+par-f1: 2.46 s wall, 11.18 user, 2.84 sys
+par-f2: 2.52 s wall, 11.04 user, 2.93 sys
+par-f3: 2.51 s wall, 10.97 user, 2.89 sys

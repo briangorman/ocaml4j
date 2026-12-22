@@ -1,0 +1,6 @@
+; The Java side: the JDBC store and the Netty server.
+(library
+ (name petsite)
+ (libraries petcore jvm jbind yojson unix)
+ (preprocess (action (run %{project_root}/ocamlj-gen/ppx/ocamlj_ppx.bc -index %{project_root}/ocamlj-gen/bindings/methods.idx %{input-file})))
+ (preprocessor_deps %{project_root}/ocamlj-gen/ppx/ocamlj_ppx.bc %{project_root}/ocamlj-gen/bindings/methods.idx))

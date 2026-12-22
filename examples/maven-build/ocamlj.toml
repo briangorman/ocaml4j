@@ -1,0 +1,17 @@
+[project]
+name    = "org.ocaml4j.examples/maven-build"
+version = "0.1.0"
+main    = "src/main"          # dune executable (src/main.bc)
+
+[maven]
+# "com.h2database:h2" = "2.3.232"
+
+[opam]
+# yojson = "2.2.2"
+
+[bindgen]
+# Typed bindings are generated for every Java class the sources mention
+# (Java.Util.ArrayList, Org.H2.Driver, ...). Also bind:
+# classes  = ["java.util.concurrent.Executors"]
+# packages = ["java.sql"]
+# nullable = ["java.sql.ResultSet.getString"]   # String/object results that may be null -> option

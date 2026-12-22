@@ -1,0 +1,135 @@
+<!-- title: Example projects -->
+<p class="lead">The projects in <code>examples/</code> show how to call Java and C libraries, use OCaml from Java, and build with Maven.</p>
+<pre><code>examples/run.sh               <span class="c"># run the example suite (no external services)</span>
+examples/run.sh --services    <span class="c"># also PostgreSQL and Kafka in Podman or Docker, end-to-end scripts,</span>
+                              <span class="c"># and uberjars in a clean JRE container</span></code></pre>
+
+<div class="cards">
+  <a class="card" href="#jdbc-json"><span class="card-title">jdbc-json</span><p>JDBC on H2 or PostgreSQL, JSON with yojson</p></a>
+  <a class="card" href="#netty-http"><span class="card-title">netty-http</span><p>An HTTP server with OCaml handlers</p></a>
+  <a class="card" href="#pet-adoption"><span class="card-title">pet-adoption</span><p>A web app: Netty, PostgreSQL, yojson</p></a>
+  <a class="card" href="#kafka"><span class="card-title">kafka</span><p>A producer and consumer group</p></a>
+  <a class="card" href="#kafka-spark"><span class="card-title">kafka-spark</span><p>Spark SQL over Kafka, with OCaml UDFs</p></a>
+  <a class="card" href="#javafx-calculator"><span class="card-title">javafx-calculator</span><p>A desktop app in JavaFX</p></a>
+  <a class="card" href="#jackson"><span class="card-title">jackson</span><p>Jackson's tree model and enums</p></a>
+  <a class="card" href="#bindgen-tour"><span class="card-title">bindgen-tour</span><p>One check per binding feature</p></a>
+  <a class="card" href="#shapes"><span class="card-title">shapes, shapes-java</span><p>An OCaml module as a typed Java API</p></a>
+  <a class="card" href="#textstats"><span class="card-title">textstats</span><p>An OCaml library through Maven</p></a>
+  <a class="card" href="#zarith-capi"><span class="card-title">zarith-capi</span><p>C stubs through the C API bridge</p></a>
+  <a class="card" href="#zarith-java"><span class="card-title">zarith-java</span><p>C primitives replaced by Java</p></a>
+  <a class="card" href="#maven-build"><span class="card-title">maven-build</span><p>An OCaml app built by Maven</p></a>
+  <a class="card" href="#jvm-toolchain"><span class="card-title">jvm-toolchain</span><p>dune, menhir and ppx on the JVM</p></a>
+</div>
+
+<h2>OCaml applications on Java libraries</h2>
+
+<h3 id="jdbc-json">jdbc-json: JDBC and JSON</h3>
+<p>Queries against an in-memory H2 database, or PostgreSQL when <code>DB_URL</code> is set, with
+transactions and prepared statements. Results are written as JSON with yojson. It shows Maven
+and opam dependencies side by side. A second test runs the same JDBC calls in the
+<code>#!</code> method-call syntax.</p>
+<p><span class="tag">JDBC</span><span class="tag">H2</span><span class="tag">PostgreSQL</span><span class="tag">yojson</span></p>
+
+<h3 id="netty-http">netty-http: an HTTP server</h3>
+<p>A Netty HTTP server whose request handler is an OCaml subclass of
+<code>SimpleChannelInboundHandler</code>. It runs on Netty's event-loop threads. The test starts
+the server and calls it with an HTTP client.</p>
+<p><span class="tag">Netty</span><span class="tag">subclassing</span><span class="tag">Java threads</span></p>
+
+<h3 id="pet-adoption">pet-adoption: a web application</h3>
+<p>A small website. Request handling is all OCaml (routing, validation, JSON), on Netty, with data
+in PostgreSQL through JDBC. A static HTML and JavaScript page lists pets and sends adoption
+applications. Handlers run on a <code>DefaultEventExecutorGroup</code>, so blocking JDBC calls
+stay off the I/O threads.</p>
+<p><span class="tag">Netty</span><span class="tag">PostgreSQL</span><span class="tag">yojson</span><span class="tag">end-to-end</span></p>
+
+<h3 id="kafka">kafka: producer and consumer</h3>
+<p>A producer and a consumer group over <code>kafka-clients</code>. The producer passes an OCaml
+function to <code>producer#!send</code> as Kafka's completion callback. Its error argument is an
+<code>option</code>, through <code>[bindgen] nullable</code>.</p>
+<p><span class="tag">Kafka</span><span class="tag">callbacks</span><span class="tag">nullable</span></p>
+
+<h3 id="kafka-spark">kafka-spark: Spark over Kafka</h3>
+<p>An OCaml producer publishes e-commerce clickstream events to Kafka. An OCaml program then
+drives Apache Spark 4.3 over the topic:</p>
+<ul>
+  <li>An OCaml UDF parses and validates every record on Spark's executor threads, and returns
+  struct rows.</li>
+  <li>Spark SQL aggregates revenue per category, the top products, windows and invalid
+  events.</li>
+  <li>The streaming query hands each micro-batch to an OCaml function.</li>
+</ul>
+<p>Spark serializes every function it ships to executors, and an OCaml closure cannot be
+serialized. So the example has a 50-line Java class in <code>java/</code>, a serializable UDF
+that holds only a name and calls the OCaml function registered under it. It is called from OCaml
+through generated bindings. The OCaml UDFs run in parallel on Spark's task threads, at 3.9× with
+8 threads.</p>
+<p><span class="tag">Spark</span><span class="tag">Kafka</span><span class="tag">parallel</span><span class="tag">project Java classes</span></p>
+
+<h3 id="javafx-calculator">javafx-calculator: a desktop app</h3>
+<p>A scientific calculator. OCaml does the expression parsing, the evaluation and the calculator
+state, builds the JavaFX scene graph and handles every event. JavaFX (OpenJFX 26 from Maven
+Central) draws the window. The project has no Java source. <code>ocamlj test</code> runs the
+engine's unit tests and a UI smoke test on JavaFX's headless platform.</p>
+<p><span class="tag">JavaFX</span><span class="tag">GUI</span><span class="tag">headless tests</span></p>
+
+<h3 id="jackson">jackson: JSON with Jackson</h3>
+<p>Jackson's tree model, JSON generation and enums through typed bindings. It also shows nullable
+configuration and typed exceptions.</p>
+<p><span class="tag">Jackson</span><span class="tag">enums</span><span class="tag">exceptions</span></p>
+
+<h3 id="bindgen-tour">bindgen-tour: every binding feature</h3>
+<p>A test project with one check per feature of the binding generator: overloads, generics,
+fields, constants, interfaces, subclassing, nullability, arrays, boxing helpers, the
+<code>#!</code> syntax, and bindings for the project's own Java classes.</p>
+<p><span class="tag">reference</span><span class="tag">ppx</span></p>
+
+<h2>OCaml used from Java</h2>
+
+<h3 id="shapes">shapes and shapes-java: a typed Java API</h3>
+<p><code>shapes</code> is an OCaml module, with records, variants, options, lists, tuples,
+functions, polymorphic trees and an abstract type, exported with <code>[java] module</code>.
+<code>shapes-java</code> is a plain Maven project whose JUnit tests use the generated Java class.
+See <a href="ocaml-from-java.html">OCaml from Java</a>.</p>
+<p><span class="tag">facade</span><span class="tag">JUnit</span><span class="tag">Maven</span></p>
+
+<h3 id="textstats">textstats: one library, two kinds of consumer</h3>
+<p><code>ocamlj deploy</code> publishes <code>textstats</code> to <code>~/.m2</code> twice
+over: as an OCaml library for <code>textstats-consumer</code>, an OCaml project that depends on
+it through <code>[maven]</code>, and as a Java class with chosen exports for
+<code>textstats-java</code>, a plain Maven project.</p>
+<p><span class="tag">ocamlj deploy</span><span class="tag">Maven as OCaml registry</span></p>
+
+<h2>C libraries</h2>
+
+<h3 id="zarith-capi">zarith-capi: native C stubs</h3>
+<p>zarith's own compiled C stubs, run through the C API bridge. The stub library is recorded in
+<code>ocamlj.lock</code>, bundled into the uberjar and loaded from there. libgmp must exist on the
+machine that runs it.</p>
+<p><span class="tag">c-libs = native</span><span class="tag">GMP</span></p>
+
+<h3 id="zarith-java">zarith-java: Java stubs</h3>
+<p>zarith's C primitives replaced by Java over <code>java.math.BigInteger</code>, written in the
+project's <code>stubs/</code>. No native code is loaded or bundled. One primitive is
+deliberately left without a stub: <code>ocamlj build</code> reports it, and calling it raises
+<code>Failure</code>, which the program catches.</p>
+<p><span class="tag">c-libs = java</span></p>
+
+<h2>Builds</h2>
+
+<h3 id="maven-build">maven-build: Maven builds OCaml</h3>
+<p>The entry point in <code>examples/maven-build/src/main.ml</code> reads a JVM system property.</p>
+<pre><code>let () =
+  let version = [%jvm Java.Lang.System.getProperty "java.version"] in
+  Printf.printf "Hello from OCaml on Java %s\n" version</code></pre>
+<p>Follow the <a href="projects.html#maven-builds">Maven build instructions</a> to run the test
+and package the application. The test adds an integer to a Java <code>ArrayList</code> and
+checks that the size is one. Look for <code>test_main: ok</code> in the test output.
+Running the standalone jar prints <code>Hello from OCaml on Java</code> followed by the JDK version.</p>
+<p><span class="tag">Maven plugin</span></p>
+
+<h3 id="jvm-toolchain">jvm-toolchain: the OCaml toolchain on the JVM</h3>
+<p>A project that uses a ppx (<code>[@@deriving sexp_of]</code>), a menhir grammar and an
+ocamllex lexer. Everything that builds it runs on ocaml4j: dune, ocamlc, ocamldep, menhir,
+ocamllex and the ppx driver. The machine that builds it needs only a JDK.</p>
+<p><span class="tag">dune</span><span class="tag">menhir</span><span class="tag">ppx</span><span class="tag">bootstrap</span></p>

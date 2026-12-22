@@ -1,0 +1,58 @@
+<!-- title: Developing ocaml4j -->
+<p class="lead">How to build ocaml4j, run its tests, and work on it safely.</p>
+
+<h2>Environment</h2>
+<p>You need GraalVM CE 25 (or another JDK 25), Maven 3.9, an opam switch with OCaml 5.5.2, Python
+3, GNU make and Bash. Put these tools on your <code>PATH</code> before you
+<a href="getting-started.html#build-from-source">build from source</a>.</p>
+
+<h2>Build loops</h2>
+<pre><code>./dev.sh build                       <span class="c"># core, runtime and launcher, offline</span>
+./dev.sh run file.ml                 <span class="c"># compile with ocamlc, run on ocamlj (capped)</span>
+mvn -o -DskipTests install -pl core,runtime,launcher,tool    <span class="c"># after changing tool/ or core/</span>
+(cd backend &amp;&amp; opam exec -- dune build)                     <span class="c"># ocamljc</span>
+backend/jstd.sh                      <span class="c"># the compiled standard library (cached)</span></code></pre>
+
+<h2>Tests</h2>
+<table>
+<tr><th>Command</th><th>What it runs</th></tr>
+<tr><td><code>tests/run-diff.sh [pattern]</code></td><td>Differential tests on the interpreter against <code>ocamlrun</code></td></tr>
+<tr><td><code>backend/difftest.sh [pattern]</code></td><td>Differential tests, compiled by ocamljc, against <code>ocamlopt</code></td></tr>
+<tr><td><code>mvn verify</code></td><td>The standard JUnit suites: interpreter, interop, embedding, C API</td></tr>
+<tr><td><code>mvn verify -Pcompile-immediately</code></td><td>Every interpreted function compiled by Truffle on its first call</td></tr>
+<tr><td><code>mvn verify -Pinterpreter-only</code></td><td>Truffle compilation disabled</td></tr>
+<tr><td><code>mvn verify -Ptestsuite</code>, <code>-Ptestsuite-jvm</code></td><td>OCaml's upstream test suite, interpreted or compiled</td></tr>
+<tr><td><code>examples/run.sh [--services]</code></td><td>The example projects. With <code>--services</code>, also PostgreSQL and Kafka in podman.</td></tr>
+<tr><td><code>tests/compat/run.sh</code></td><td>Regenerate the opam compatibility table (switch <code>ocamlj-compat</code>)</td></tr>
+<tr><td><code>tests/lsp/run.py</code></td><td>A scripted editor session against <code>ocamlj lsp</code></td></tr>
+<tr><td><code>tests/qemu/run.sh</code></td><td>Smoke tests on the other Linux architecture, under QEMU</td></tr>
+<tr><td><code>tests/sdk-smoke.sh ARCHIVE</code></td><td>Tests an extracted SDK</td></tr>
+</table>
+<p>A first line <code>(* ocamlc-flags: -g *)</code> in a <code>tests/ocaml</code> file passes
+flags to <code>ocamlc</code>.</p>
+
+<h2 id="resource-safety">Resource safety</h2>
+<p>Use <code>scripts/capped.sh</code> to limit the time and memory available to a test.
+On Linux with systemd, it runs each command in a separate scope. On macOS, it limits the JVM
+heap and elapsed time. The test scripts, <code>dev.sh</code> and JUnit harnesses use the wrapper.</p>
+<pre><code>scripts/capped.sh -m 6G -t 300 bin/ocamlj prog.byte
+scripts/capped.sh -m 24G -t 3600 mvn verify</code></pre>
+<p>The launcher sets a 4 GB default maximum heap. Set <code>OCAMLJ_HEAP</code> to
+override it. A call-depth limit raises <code>Stack_overflow</code> before the JVM stack fills.</p>
+
+<h2>opam switches</h2>
+<p>Always create switches with <code>--no-switch</code>, so that your current switch never
+changes. The project tool does this itself. The compatibility tests use the
+<code>ocamlj-compat</code> switch.</p>
+
+<h2>Repository layout</h2>
+<p>See <a href="architecture.html#components">Architecture</a> for what each top-level
+directory holds.</p>
+
+<h2>This website</h2>
+<p>The site is in <code>website/</code>: one HTML fragment per page in <code>pages/</code>, plus
+a template, a stylesheet, and a build script that uses only Python's standard library:</p>
+<pre><code>python3 website/build.py              <span class="c"># writes website/_site/, and checks every link between pages</span>
+python3 -m http.server -d website/_site</code></pre>
+<p>To add a page, write <code>pages/NAME.html</code> with a first line
+<code>&lt;!-- title: … --&gt;</code>, and list it in <code>NAV</code> in <code>build.py</code>.</p>

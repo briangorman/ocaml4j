@@ -1,0 +1,17 @@
+workload,vm,fork,variant,ms,bytes_per_iter,gc_ms
+shortest,graalvm,0,stock,20.3155,5466739,3
+shortest,graalvm,0,nested,19.7575,5127216,3
+shortest,graalvm,1,nested,20.33,5127210,3
+shortest,graalvm,1,stock,20.3375,5429060,2
+shortest,graalvm,2,stock,20.419,5411123,3
+shortest,graalvm,2,nested,20.0695,5078084,2
+shortest,graalvm,3,nested,19.887,5032257,3
+shortest,graalvm,3,stock,20.651,5403949,3
+shortest,hotspot,0,stock,29.3735,5014290,3
+shortest,hotspot,0,nested,27.478,4980553,3
+shortest,hotspot,1,nested,27.2905,4979786,3
+shortest,hotspot,1,stock,28.762,5016442,3
+shortest,hotspot,2,stock,29.521,5015266,2
+shortest,hotspot,2,nested,27.675,4979786,3
+shortest,hotspot,3,nested,28.121,4980557,3
+shortest,hotspot,3,stock,30.176,5034290,2

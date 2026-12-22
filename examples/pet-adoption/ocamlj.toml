@@ -1,0 +1,25 @@
+# Example: a pet adoption website. Netty serves HTTP, every handler is OCaml,
+# PostgreSQL is reached through JDBC with a HikariCP connection pool (configured from OCaml)
+# and JSON goes through yojson. See README.md.
+# Configured by DB_URL, DB_USER, DB_PASSWORD and PORT.
+[project]
+name    = "org.ocaml4j.examples/pet-adoption"
+version = "0.1.0"
+main    = "src/main"
+
+[maven]
+"io.netty:netty-codec-http"  = "4.1.115.Final"
+"io.netty:netty-transport"   = "4.1.115.Final"
+"org.postgresql:postgresql"  = "42.7.4"
+"com.zaxxer:HikariCP"        = "6.2.1"
+# HikariCP logs through SLF4J; without a provider SLF4J prints a warning at startup
+"org.slf4j:slf4j-nop"        = "2.0.16"
+
+[opam]
+yojson = "*"
+
+[build]
+opam-switch = "ocamlj-compat"
+
+[bindgen]
+nullable = ["java.lang.System.setProperty"] # Returns the previous value, or null when unset.

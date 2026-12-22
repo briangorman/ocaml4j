@@ -1,0 +1,13 @@
+# M10 example: an OCaml project using an OCaml library published through Maven
+# (examples/textstats, installed with `ocamlj deploy`). `ocamlj deps` unpacks it as a findlib
+# package, so dune sees `textstats` like any installed library.
+[project]
+name    = "org.ocaml4j.examples/textstats-consumer"
+version = "0.1.0"
+main    = "src/main"
+
+[maven]
+"org.ocaml4j.examples:textstats" = "0.1.0-SNAPSHOT"
+
+[build]
+opam-switch = "ocamlj-compat"

@@ -1,0 +1,6 @@
+; The JavaFX user interface: scene graph and event handlers in OCaml (typed bindings).
+(library
+ (name calc_ui)
+ (libraries calc jvm jbind)
+ (preprocess (action (run %{project_root}/ocamlj-gen/ppx/ocamlj_ppx.bc -index %{project_root}/ocamlj-gen/bindings/methods.idx %{input-file})))
+ (preprocessor_deps %{project_root}/ocamlj-gen/ppx/ocamlj_ppx.bc %{project_root}/ocamlj-gen/bindings/methods.idx))

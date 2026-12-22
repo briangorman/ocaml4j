@@ -1,0 +1,17 @@
+# A JavaFX scientific calculator: the expression engine, the calculator state and the
+# whole scene graph are OCaml; JavaFX (OpenJFX from Maven Central) draws it. See README.md.
+[project]
+name    = "org.ocaml4j.examples/javafx-calculator"
+version = "0.1.0"
+main    = "src/main"
+
+[maven]
+# The OpenJFX POMs pick the platform jars (javafx-graphics:linux, ...) with OS-activated
+# profiles, so the plain coordinates resolve the right native code for the build machine.
+"org.openjfx:javafx-controls" = "26.0.2"
+
+[bindgen]
+nullable = ["java.lang.System.setProperty"]   # returns the previous value, usually null
+
+[build]
+opam-switch = "ocamlj-compat"

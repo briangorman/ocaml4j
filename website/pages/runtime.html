@@ -1,0 +1,84 @@
+<!-- title: The shared runtime -->
+<p class="lead">The runtime (<code>core/</code>) is OCaml's C runtime, ported to plain Java. Both
+engines use it: values, primitives, <code>Marshal</code>, I/O, Unix, threads, effects, GC
+behaviour and Java interop.</p>
+
+<h2>Values</h2>
+<table>
+<tr><th>OCaml</th><th>JVM</th></tr>
+<tr><td><code>int</code></td><td><code>long</code>, wrapped to 63 bits, unboxed where the engine can</td></tr>
+<tr><td>records, variants, tuples</td><td>blocks with a mutable tag. Compiled code uses classes with real fields.</td></tr>
+<tr><td><code>float</code></td><td><code>double</code>, or a box with a stable identity once stored</td></tr>
+<tr><td>float arrays, all-float records</td><td><code>FloatBlock</code> over a <code>double[]</code></td></tr>
+<tr><td><code>string</code>, <code>bytes</code></td><td>a wrapper around <code>byte[]</code></td></tr>
+<tr><td><code>Int32</code>, <code>Int64</code>, <code>nativeint</code>, bigarrays</td><td>custom-block classes with OCaml's compare, hash and serialize behaviour</td></tr>
+<tr><td>Java objects</td><td>a <code>JavaRef</code> custom block</td></tr>
+</table>
+<p><code>Obj</code> behaves as in native OCaml, because the standard library, the object system
+and many libraries rely on it:</p>
+<ul>
+  <li><code>Obj.tag</code> returns the native tags (253 for floats, 252 for strings, and so on).</li>
+  <li><code>size</code>, <code>field</code>, <code>set_field</code>, <code>new_block</code> and
+  <code>dup</code> work on every representation.</li>
+  <li><code>Lazy</code> can change a block's tag.</li>
+  <li><code>==</code> compares ints by value and everything else by reference. Boxed floats keep
+  their identity.</li>
+</ul>
+
+<h2>Exact ports</h2>
+<p>Where results are observable, the runtime ports OCaml's C code exactly instead of using Java's
+equivalents:</p>
+<ul>
+  <li>float printing follows C <code>printf</code> rules;</li>
+  <li><code>Hashtbl.hash</code> is OCaml's MurmurHash3 variant, so table order matches;</li>
+  <li>polymorphic <code>compare</code> orders tags and NaN the same way;</li>
+  <li><code>Marshal</code> has the same byte format, including zstd compression, in pure
+  Java;</li>
+  <li>uncaught exceptions print the same message and backtrace, with exit code 2.</li>
+</ul>
+<p>These ports are why the runtime is under the LGPL. See <a href="rationale.html#license">License</a>.</p>
+
+<h2>Effects, domains and threads</h2>
+<ul>
+  <li><strong>Effects</strong> use <code>jdk.internal.vm.Continuation</code>: one-shot, nested,
+  with <code>Effect.Unhandled</code> for an effect with no handler. As in native OCaml, an effect
+  cannot cross a Java frame (native OCaml's rule for C frames).</li>
+  <li><strong>Domains</strong> are platform threads and run in parallel. <code>Atomic</code> uses
+  <code>VarHandle</code>s, which gives OCaml 5's memory-model guarantees.</li>
+  <li><strong>Systhreads</strong> share a per-domain master lock, as in OCaml 5. It is released in
+  blocking calls (Unix, mutexes, channel I/O, Java calls), and a 50 ms tick makes the running
+  thread yield. <code>-Docamlj.masterLock=false</code> lets them run in parallel.</li>
+  <li><strong>Java threads calling OCaml</strong> are attached to domain 0 with their own
+  <code>Thread</code> identity and domain-local storage.</li>
+  <li><strong>Virtual threads.</strong> OCaml runs on virtual threads, so plain direct-style
+  blocking code scales without an effects library.</li>
+</ul>
+
+<h2>I/O and the system</h2>
+<ul>
+  <li>Channels sit on file descriptors. Standard output and error are bridged to
+  <code>System.out</code>/<code>System.err</code>, so OCaml and Java output stay in order.
+  <code>at_exit</code> runs on the JVM's shutdown path.</li>
+  <li><code>unix</code>, <code>str</code>, <code>threads</code>, <code>dynlink</code> and
+  <code>runtime_events</code> are implemented in Java.</li>
+  <li>Signal handlers can be installed for SIGINT, SIGTERM, SIGHUP, SIGUSR1, SIGUSR2 and
+  SIGPIPE. While a SIGTERM or SIGHUP handler is installed, it replaces the JVM's shutdown.</li>
+</ul>
+
+<h2>Garbage collection</h2>
+<p>The JVM's collector manages all memory. The OCaml-visible pieces are mapped:</p>
+<ul>
+  <li><code>Gc.finalise_last</code> uses phantom references. The function runs on an OCaml
+  thread soon after the value becomes unreachable.</li>
+  <li><code>Gc.finalise</code> and <code>Gc.create_alarm</code> are accepted but never run.
+  Passing the dead value back would need Java finalization, which is deprecated.</li>
+  <li><code>Gc.full_major</code> waits until weak references are cleared and their finalisers
+  have run.</li>
+  <li><code>Weak</code> arrays are weak references. Ephemeron data is held by its keys.</li>
+  <li>GC statistics are derived from the JVM's memory beans and are approximate.</li>
+</ul>
+
+<h2>Resource limits</h2>
+<p>Every OCaml thread's call depth is bounded, so the JVM stack is never exhausted. The
+launcher sets a default maximum heap of 4 GB. See
+<a href="development.html#resource-safety">Resource safety</a>.</p>

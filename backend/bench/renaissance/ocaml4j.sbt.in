@@ -1,0 +1,18 @@
+
+// --- ocaml4j (added by backend/bench/renaissance/run.sh of ocaml4j) ---
+// Renaissance workloads in Java, Scala 3, Clojure and OCaml (compiled by ocamljc), one benchmark
+// per workload and language. lib/ holds the OCaml library's jar and ocaml4j's runtime (core).
+lazy val ocaml4jBenchmarks = (project in file("benchmarks/ocaml4j"))
+  .settings(
+    name := "ocaml4j",
+    commonSettingsScala3,
+    // the OCaml library's classes target Java 21 (ocaml4j's minimum)
+    Compile / javacOptions := Seq("--release", "21"),
+    scalacOptions := Seq("-java-output-version", "21"),
+    libraryDependencies ++= Seq(
+      "org.clojure" % "clojure" % "1.12.8",
+      "io.airlift" % "aircompressor-v3" % "3.3"
+    )
+  )
+  .dependsOn(renaissanceCore % "provided")
+// --- end ocaml4j ---

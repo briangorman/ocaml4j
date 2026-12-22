@@ -1,0 +1,4 @@
+after commit: 2 rows
+before rollback: 3 rows
+after rollback: 2 rows
+after savepoint rollback: 2 rows

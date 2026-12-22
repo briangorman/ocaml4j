@@ -1,0 +1,13 @@
+native: true
+plugin loaded
+plugin2 loaded
+error: error loading shared library: Failure("missing.cmxs: no such plugin")
+error: The module `Plugin' is already loaded (either by the main program or a previously-dynlinked library)
+double 10 = 20
+quadruple 10 = 40
+plugin 2 made by a plugin
+App Plugin Plugin2
+--- the program rebuilt with a changed App
+native: true
+error: interface mismatch on App
+App

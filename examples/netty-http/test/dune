@@ -1,0 +1,7 @@
+(executables
+ (names test_http)
+ (modes byte)
+ (libraries http_server jbind yojson)
+ (preprocess (action (run %{project_root}/ocamlj-gen/ppx/ocamlj_ppx.bc -index %{project_root}/ocamlj-gen/bindings/methods.idx %{input-file})))
+ (preprocessor_deps %{project_root}/ocamlj-gen/ppx/ocamlj_ppx.bc %{project_root}/ocamlj-gen/bindings/methods.idx)
+ (link_flags (:include %{project_root}/ocamlj-gen/link_flags.sexp)))

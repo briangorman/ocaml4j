@@ -1,0 +1,119 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<project xmlns="http://maven.apache.org/POM/4.0.0"
+         xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+         xsi:schemaLocation="http://maven.apache.org/POM/4.0.0 https://maven.apache.org/xsd/maven-4.0.0.xsd">
+  <modelVersion>4.0.0</modelVersion>
+  <parent>
+    <groupId>org.ocaml4j</groupId>
+    <artifactId>ocaml4j-parent</artifactId>
+    <version>0.1.0-SNAPSHOT</version>
+  </parent>
+  <artifactId>ocaml4j-tests</artifactId>
+  <name>ocaml4j Integration Tests</name>
+  <description>Differential tests (ocamlrun vs ocamlj) and interop tests.</description>
+
+  <properties>
+    <maven.deploy.skip>true</maven.deploy.skip>
+    <!-- OCaml's own test suite is slow; it runs only with -Ptestsuite. -->
+    <testsuite.exclude>**/OCamlTestsuiteTest.java</testsuite.exclude>
+    <testsuite.backend>interpreter</testsuite.backend>
+  </properties>
+
+  <dependencies>
+    <dependency>
+      <groupId>org.junit.jupiter</groupId>
+      <artifactId>junit-jupiter</artifactId>
+    </dependency>
+    <!-- JDBC driver used by the tests/jdbc programs. -->
+    <dependency>
+      <groupId>com.h2database</groupId>
+      <artifactId>h2</artifactId>
+      <version>2.3.232</version>
+      <scope>test</scope>
+    </dependency>
+    <!-- Netty, used by the M3 echo server test (tests/netty). -->
+    <dependency>
+      <groupId>io.netty</groupId>
+      <artifactId>netty-handler</artifactId>
+      <version>4.1.115.Final</version>
+      <scope>test</scope>
+    </dependency>
+  </dependencies>
+
+  <build>
+    <plugins>
+      <plugin>
+        <groupId>org.apache.maven.plugins</groupId>
+        <artifactId>maven-surefire-plugin</artifactId>
+        <configuration>
+          <systemPropertyVariables>
+            <ocaml4j.version>${project.version}</ocaml4j.version>
+            <ocaml4j.root>${project.basedir}/..</ocaml4j.root>
+            <testsuite.backend>${testsuite.backend}</testsuite.backend>
+          </systemPropertyVariables>
+          <excludes>
+            <exclude>${testsuite.exclude}</exclude>
+          </excludes>
+        </configuration>
+      </plugin>
+    </plugins>
+  </build>
+
+  <profiles>
+    <!-- Test layer 2: OCaml's own test suite. -->
+    <profile>
+      <id>testsuite</id>
+      <properties>
+    <maven.deploy.skip>true</maven.deploy.skip>
+        <testsuite.exclude>none</testsuite.exclude>
+      </properties>
+    </profile>
+    <!-- The same suite compiled by ocamljc. -->
+    <profile>
+      <id>testsuite-jvm</id>
+      <properties>
+    <maven.deploy.skip>true</maven.deploy.skip>
+        <testsuite.exclude>none</testsuite.exclude>
+        <testsuite.backend>jvm</testsuite.backend>
+      </properties>
+    </profile>
+    <!-- Run every test with all OCaml functions compiled on first call (catches partial-evaluation bugs). -->
+    <profile>
+      <id>compile-immediately</id>
+      <build>
+        <plugins>
+          <plugin>
+            <groupId>org.apache.maven.plugins</groupId>
+            <artifactId>maven-surefire-plugin</artifactId>
+            <configuration>
+              <environmentVariables>
+                <OCAMLJ_JAVA_OPTS>-Dpolyglot.engine.CompileImmediately=true -Dpolyglot.engine.BackgroundCompilation=false -Dpolyglot.engine.CompilationFailureAction=ExitVM</OCAMLJ_JAVA_OPTS>
+                <!-- Programs with a function Graal cannot compile ("code is too large", or past its 100 s
+                     limit): normally they stay interpreted, but ExitVM makes that bailout fatal. The large_*
+                     tests are such functions on purpose; scanf_strings reaches one in CamlinternalFormat. -->
+                <OCAMLJ_DIFF_PROGRAMS>(?!basic/large_function\.ml$|basic/large_match\.ml$|stdlib/scanf_strings\.ml$).*</OCAMLJ_DIFF_PROGRAMS>
+              </environmentVariables>
+            </configuration>
+          </plugin>
+        </plugins>
+      </build>
+    </profile>
+    <!-- Run every test with Truffle compilation disabled. -->
+    <profile>
+      <id>interpreter-only</id>
+      <build>
+        <plugins>
+          <plugin>
+            <groupId>org.apache.maven.plugins</groupId>
+            <artifactId>maven-surefire-plugin</artifactId>
+            <configuration>
+              <environmentVariables>
+                <OCAMLJ_JAVA_OPTS>-Dpolyglot.engine.Compilation=false</OCAMLJ_JAVA_OPTS>
+              </environmentVariables>
+            </configuration>
+          </plugin>
+        </plugins>
+      </build>
+    </profile>
+  </profiles>
+</project>

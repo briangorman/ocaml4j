@@ -1,0 +1,28 @@
+program        ocamlopt       jvm  jvm/opt      java  jvm/java   jvm 1st   (ms; steady = median of last 6)
+bdd                89.3     137.0    1.53x                         177.1
+binarytrees        53.6      35.2    0.66x      34.1     1.03x      58.7
+boyer             141.6      86.8    0.61x      75.7     1.15x     178.4
+exceptions         32.6      15.4    0.47x                          41.4
+fannkuch          201.4     187.8    0.93x     166.3     1.13x     206.0
+fib                 2.5       1.6    0.63x       1.6     0.99x       2.1
+hamming            34.8      20.5    0.59x                          75.1
+hashtbl            50.2      37.1    0.74x      19.6     1.89x      90.0
+higherorder         1.1       0.8    0.78x       0.9     0.97x       3.7
+intlist             2.5      11.9    4.67x                          23.1
+jsoncli             3.0       3.7    1.22x       2.2     1.69x      46.7
+knucleotide       214.6     212.6    0.99x     140.3     1.52x     400.0
+mandelbrot         16.7      16.5    0.99x                          40.3
+mapfunctor         77.5      79.3    1.02x      27.4     2.90x     124.4
+mixedlist           9.8      18.3    1.86x                          59.5
+nbody               7.6       9.8    1.28x       7.5     1.30x      34.6
+nucleic            18.8      31.3    1.67x                          83.3
+objects             9.8      17.4    1.77x                          72.7
+parallelwordcount      12.9       9.9    0.77x       3.9     2.52x      26.3
+polylist           13.1      18.3    1.40x      20.8     0.88x      55.3
+printf             47.5      65.9    1.39x                         217.2
+shortest           25.3      28.1    1.11x                          48.6
+sieve              84.1      46.2    0.55x                         244.8
+sorting           182.1     229.5    1.26x                         477.9
+spectralnorm       15.6       5.5    0.36x       5.4     1.02x      20.0
+takc               14.0      14.4    1.03x                          16.1
+taku               13.9      14.4    1.03x                          16.3

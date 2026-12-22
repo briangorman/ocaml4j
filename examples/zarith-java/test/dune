@@ -1,0 +1,5 @@
+(executables
+ (names test_zarith)
+ (modes byte)
+ (libraries zarith)
+ (link_flags (:include %{project_root}/ocamlj-gen/link_flags.sexp)))

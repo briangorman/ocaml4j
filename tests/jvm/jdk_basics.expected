@@ -1,0 +1,15 @@
+Math.max(3, 7) = 7
+Math.sqrt(2.0) = 1.414214
+Integer.parseInt = 1234
+size = 3, get(1) = beta
+item alpha
+item beta
+item gamma
+x=42; ünïcödé
+map k = 99, missing is null = true
+Integer.MAX_VALUE = 2147483647
+read: line one
+read: line two
+caught java.lang.NumberFormatException: For input string: "not a number"
+caught java.lang.IndexOutOfBoundsException
+Jvm: no method java.util.ArrayList.noSuchMethod accepts arguments ()

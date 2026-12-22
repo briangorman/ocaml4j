@@ -1,0 +1,23 @@
+target/
+_build/
+*.byte
+*.cm[ioxat]
+*.cmti
+*.cma
+.idea/
+*.iml
+
+/graal_dumps/
+
+CLAUDE.local.md
+
+/.private-docs/
+
+# Local tools, environment settings and JVM diagnostics
+/CLAUDE.md
+.DS_Store
+.env
+.env.local
+hs_err_pid*.log
+*.hprof
+__pycache__/

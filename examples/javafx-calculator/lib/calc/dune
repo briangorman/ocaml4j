@@ -1,0 +1,3 @@
+; The calculator engine: pure OCaml, no Java (it also builds and runs with ocamlc/ocamlrun).
+(library
+ (name calc))

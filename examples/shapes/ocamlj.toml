@@ -1,0 +1,17 @@
+# M13 example: an OCaml module used from Java with full types. `[java] module` exports the
+# module's values with a Java facade generated from its signature (records, variants, options,
+# lists, tuples, functions, abstract types); examples/shapes-java uses it from JUnit tests.
+[project]
+name    = "org.ocaml4j.examples/shapes"
+version = "0.1.0"
+
+[library]
+name = "shapes"
+path = "src"
+
+[java]
+class  = "org.ocaml4j.examples.Shapes"
+module = "Shapes"
+
+[build]
+opam-switch = "ocamlj-compat"

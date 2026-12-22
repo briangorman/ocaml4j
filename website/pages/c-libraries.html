@@ -1,0 +1,84 @@
+<!-- title: C libraries -->
+<p class="lead">Many opam packages have C stubs. ocaml4j runs them in one of two ways, chosen
+per project and overridable per package. Third-party C code is never rewritten.</p>
+
+<h2>Two modes</h2>
+<table>
+<tr><th>Mode</th><th>What runs a package's C primitives</th><th>Needed where the jar runs</th><th>Fidelity</th></tr>
+<tr><td><code>native</code> (default)</td><td>the package's own compiled stubs, through the C API bridge</td><td>the C libraries they link (<code>libgmp</code>, <code>libz</code>…), like opam's depexts</td><td>exact</td></tr>
+<tr><td><code>java</code></td><td>Java implementations you write, as in js_of_ocaml</td><td>only a JVM</td><td>your responsibility</td></tr>
+</table>
+<pre><code>[build]
+c-libs = "native"     <span class="c"># for the whole project</span>
+
+[c-libs]
+zarith = "java"       <span class="c"># per package</span></code></pre>
+
+<h2>native: the C API bridge</h2>
+<p>opam builds every package's stubs into <code>lib/stublibs/dll&lt;name&gt;.so</code>, and
+<code>ocamlc</code> records which ones a program needs. ocaml4j provides OCaml's C runtime
+interface (<code>caml/*.h</code>) in a small shim, <code>libocaml4j_capi.so</code>. It loads the
+shim first, with its symbols global, and then the stub libraries. Each primitive is bound by
+name through Java's foreign function API (<code>java.lang.foreign</code>).</p>
+<ul>
+  <li><strong>Values cross as real OCaml memory.</strong> Stubs read values through macros
+  (<code>Field</code>, <code>String_val</code>…) that compile to raw memory reads. So the values
+  passed to C are laid out in native memory in OCaml's exact format: immediates as tagged words,
+  blocks copied in once per call with sharing and cycles preserved, and mutations copied back.
+  Values that C allocates are converted when the call returns.</li>
+  <li><strong>Some values live in native memory permanently</strong> and cost nothing to pass:
+  custom blocks created by C (zarith's integers, regexes, handles) and bigarray data, which Java
+  and C share off-heap.</li>
+  <li><strong><code>caml_state</code></strong> is a per-thread structure with OCaml 5's field
+  layout, generated from OCaml's own headers, so <code>CAMLparam</code>/<code>CAMLreturn</code>
+  work.</li>
+  <li><strong>Exceptions</strong> raised in C <code>longjmp</code> back to a trampoline. The Java
+  side then raises them in OCaml. Callbacks from C into OCaml are upcalls.</li>
+  <li><strong>Threads.</strong> <code>caml_enter_blocking_section</code> releases the domain's
+  master lock, so a blocking stub lets other threads run. Threads created by C can register and
+  call OCaml.</li>
+</ul>
+<p>This model is sound because OCaml's own GC moves values. A correct stub never keeps a raw
+pointer to an OCaml block across calls without registering a root. "Valid only for this call"
+is the contract stubs are already written against. The bridge implements 181 of the 196
+functions in OCaml's public runtime API, and all of the Unix and threads API. The missing ones
+are listed in <code>capi/MISSING-API.md</code>.</p>
+<p>Jars bundle the stub libraries a program needs, with their checksums in
+<code>ocamlj.lock</code>, and extract them to a cache at start-up. The C libraries they link
+against stay system dependencies.</p>
+
+<h2>java: stubs you write</h2>
+<p>This mode is modelled on js_of_ocaml. No C runs at all, and every primitive the program
+calls needs a Java implementation in <code>stubs/</code>:</p>
+<pre><code><span class="k">public final class</span> ZarithStubs {
+    @Primitive("ml_z_add")
+    <span class="k">public static</span> Object add(Object a, Object b) { <span class="k">return</span> z(big(a).add(big(b))); }
+    ...                                          <span class="c">// big/z: OCaml custom block &lt;-&gt; BigInteger</span>
+}</code></pre>
+<ul>
+  <li><code>ocamlj build</code> lists the primitives the program uses that have no stub, with
+  their arity. This is a warning, because a program may never call some of them. Calling a
+  missing one raises <code>Failure</code>.</li>
+  <li><code>ocamlj stubs</code> writes Java skeletons for the missing primitives.</li>
+  <li>The lockfile records the opam version each package's stubs were written against, and
+  <code>ocamlj deps</code> warns when it changes.</li>
+</ul>
+<p>Uses: jars that must run where no native libraries exist, or replacing a C binding with a
+JVM library.</p>
+
+<h2>Which to choose</h2>
+<ul>
+  <li><strong>Server applications</strong> where you control the machine: <code>native</code>.
+  It needs no work and matches native OCaml exactly.</li>
+  <li><strong>A jar that must run anywhere</strong>: <code>java</code>.</li>
+  <li><strong>Often the better answer is a Java library.</strong> Many C-backed packages have JVM
+  equivalents, such as JDBC instead of sqlite3, or Java's TLS instead of ocaml-ssl.</li>
+</ul>
+
+<h2>Examples</h2>
+<ul>
+  <li><a href="examples.html#zarith-capi">zarith-capi</a>: native mode, with the stub library
+  bundled in the uberjar</li>
+  <li><a href="examples.html#zarith-java">zarith-java</a>: zarith's primitives over
+  <code>BigInteger</code></li>
+</ul>

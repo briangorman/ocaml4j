@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- The Scala 3 compiler and Clojure for the peer-language benchmarks (peers.py), resolved with
+     mvn -f peers-pom.xml dependency:build-classpath. Not part of the build. -->
+<project xmlns="http://maven.apache.org/POM/4.0.0">
+  <modelVersion>4.0.0</modelVersion>
+  <groupId>org.ocaml4j.bench</groupId>
+  <artifactId>peers</artifactId>
+  <version>0</version>
+  <packaging>pom</packaging>
+  <dependencies>
+    <dependency><groupId>org.scala-lang</groupId><artifactId>scala3-compiler_3</artifactId><version>3.10.1</version></dependency>
+    <dependency><groupId>org.clojure</groupId><artifactId>clojure</artifactId><version>1.12.8</version></dependency>
+  </dependencies>
+</project>

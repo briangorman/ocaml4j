@@ -1,0 +1,2 @@
+id=9000000000 label=first qty=7 price=1234.56 ratio=0.25 active=true created=2026-12-01 10:30:00.0 data=0,1,255
+id=2 label=NULL qty=NULL price=NULL ratio=0 active=false created=NULL data=NULL

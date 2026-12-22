@@ -1,0 +1,4 @@
+pqueue                 hotspot 28.182 27.789 27.865  native 25.882  output 112482 182314816 28605373
+pq_generic_storage     hotspot 25.025 25.587 25.738  native 25.082  output 112482 182314816 28605373
+pq_int_storage         hotspot 18.686 18.782 18.759  native 24.937  output 112482 182314816 28605373
+hand_written           hotspot 10.947 10.955 11.003  native 10.100  output 112482 182314816 28605373

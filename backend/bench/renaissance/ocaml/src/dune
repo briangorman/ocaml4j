@@ -1,0 +1,5 @@
+; unwrapped: the Java facade describes the module Workloads by its own name
+(library
+ (name renaissance_ocaml)
+ (wrapped false)
+ (libraries domainslib))

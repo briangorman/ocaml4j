@@ -1,0 +1,10 @@
+# C API conformance (tests/capi-stubs/run.sh): this project's own C stubs (src/tstubs.c) exercise
+# the C API, and the program's output must be the same on ocamlrun and on ocaml4j.
+[project]
+name    = "org.ocaml4j.tests/capi-stubs"
+version = "0.1.0"
+main    = "src/main"
+
+[build]
+opam-switch = "ocamlj-compat"
+backend = "interpreter"   # the test runs the bytecode on ocamlrun and on the interpreter

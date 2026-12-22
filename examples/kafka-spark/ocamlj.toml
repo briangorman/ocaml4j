@@ -1,0 +1,26 @@
+# Kafka event processing with Apache Spark (local mode), the processing logic in OCaml.
+# Needs a broker: KAFKA_BOOTSTRAP (default localhost:9092). See README.md and run-e2e.sh.
+[project]
+name    = "org.ocaml4j.examples/kafka-spark"
+version = "0.1.0"
+main    = "src/main"
+
+[maven]
+"org.apache.spark:spark-sql_2.13"              = "4.3.0"
+"org.apache.spark:spark-sql-kafka-0-10_2.13"   = "4.3.0"
+
+[opam]
+yojson = "*"
+
+[build]
+opam-switch = "ocamlj-compat"
+
+[run]
+# ocamlj run / test; the uberjar takes them on the java command line
+jvm-options = ["-Xmx3g"]
+
+[bindgen]
+# setProperty returns the previous value, usually null; Callback.onCompletion's error is null
+# on success
+nullable = ["java.lang.System.getProperty", "java.lang.System.setProperty",
+            "org.apache.kafka.clients.producer.Callback.onCompletion"]

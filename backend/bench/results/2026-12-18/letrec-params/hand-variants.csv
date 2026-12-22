@@ -1,0 +1,13 @@
+workload,vm,fork,variant,ms,bytes_per_iter,gc_ms
+buckets,hotspot,0,abstract,33.8465,17235105,15
+buckets,hotspot,0,generic,37.358,15863052,17
+buckets,hotspot,0,key,33.324,15643916,16
+buckets,hotspot,0,both,28.721,10858606,15
+buckets,hotspot,1,generic,37.2075,15878651,16
+buckets,hotspot,1,key,33.2375,15652347,17
+buckets,hotspot,1,both,29.0075,10858408,16
+buckets,hotspot,1,abstract,34.34,17236049,15
+buckets,hotspot,2,key,33.464,15663298,15
+buckets,hotspot,2,both,28.4675,10939494,15
+buckets,hotspot,2,abstract,33.905,17263949,14
+buckets,hotspot,2,generic,37.2715,15865928,14

@@ -1,0 +1,15 @@
+Warm median (ms per workload), then JVM ratios
+workload      native  bytecode       JVM   JVM/native   JVM/byte
+fib            6.587    31.955    21.257         3.23       0.67
+loop           0.843    12.249     3.380         4.01       0.28
+mutual         0.164     1.364     7.537        45.88       5.53
+list           1.139     2.653    11.612        10.19       4.38
+table          3.085     5.579    16.185         5.25       2.90
+Cold hello median: ocamlrun 0.017s, JVM 0.728s (43.3x)
+Cold fib median (ocamlrun): 0.304s
+Cold fib median (JVM): 1.905s
+Effects median (microseconds per operation)
+setup : native 0.02, bytecode 0.06, continuation 5.10, unwind 2.78
+effects 0: native 0.02, bytecode 0.06, continuation 14.46, unwind 16.27
+effects 8: native 0.02, bytecode 0.15, continuation 23.05, unwind 20.99
+effects 32: native 0.06, bytecode 0.26, continuation 69.71, unwind 25.47

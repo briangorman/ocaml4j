@@ -1,0 +1,115 @@
+--- a/ocaml/lambda/translcore.ml
++++ b/ocaml/lambda/translcore.ml
+@@ -184,4 +184,24 @@
+   | Omitted () -> true
+
++(* Diagnostic only. Give the operation, not its subexpressions, a typed frame. *)
++let jvm_site scopes e kind ty =
++  let kind =
++    match kind, get_desc ty with
++    | "call", Tarrow (_,input,_,_) ->
++        (match get_desc (match get_desc input with Tpoly (a,[]) -> a | _ -> input) with
++         | Tconstr (path, [elt], _) when
++             List.mem (Path.name path) ["Som.Vector.t"; "Som.Set.t"] ->
++             let array = Ctype.newconstr Predef.path_array [elt] in
++             (match Typeopt.array_type_kind e.exp_env array with
++              | Pintarray -> "int"
++              | Paddrarray -> "ref"
++              | _ -> kind)
++         | _ -> kind)
++    | _ -> kind
++  in
++  let label = Format.asprintf "JVM[%s:%a]" kind Printtyp.type_expr ty in
++  let scopes = enter_value_definition ~scopes (Ident.create_persistent label) in
++  of_location ~scopes e.exp_loc
++
+ let rec transl_exp ~scopes e =
+   transl_exp1 ~scopes ~in_new_scope:false e
+@@ -232,5 +252,5 @@
+       let lam =
+         Translprim.transl_primitive_application
+-          (of_location ~scopes e.exp_loc) p e.exp_env prim_type path
++          (jvm_site scopes e "prim" prim_type) p e.exp_env prim_type path
+           prim_exp args arg_exps
+       in
+@@ -252,5 +272,6 @@
+       event_after ~scopes e
+         (transl_apply ~scopes ~tailcall ~inlined ~specialised
+-           (transl_exp ~scopes funct) oargs (of_location ~scopes e.exp_loc))
++           (transl_exp ~scopes funct) oargs
++             (jvm_site scopes e "call" funct.exp_type))
+   | Texp_match(arg, pat_expr_list, [], partial) ->
+       transl_match ~scopes e arg pat_expr_list partial
+@@ -350,12 +371,12 @@
+           Record_regular | Record_inlined _ ->
+           Lprim (Pfield (lbl.lbl_pos, maybe_pointer e, lbl.lbl_mut), [targ],
+-                 of_location ~scopes e.exp_loc)
++                 jvm_site scopes e lbl.lbl_name arg.exp_type)
+         | Record_unboxed _ -> targ
+         | Record_float ->
+           Lprim (Pfloatfield lbl.lbl_pos, [targ],
+-                 of_location ~scopes e.exp_loc)
++                 jvm_site scopes e lbl.lbl_name arg.exp_type)
+         | Record_extension _ ->
+           Lprim (Pfield (lbl.lbl_pos + 1, maybe_pointer e, lbl.lbl_mut), [targ],
+-                 of_location ~scopes e.exp_loc)
++                 jvm_site scopes e lbl.lbl_name arg.exp_type)
+       end
+   | Texp_setfield (arg, _, ({ lbl_atomic = Atomic; _ } as lbl), newval) ->
+--- a/ocaml/middle_end/closure/closure.ml
++++ b/ocaml/middle_end/closure/closure.ml
+@@ -538,8 +538,5 @@
+
+ let subst_debuginfo loc dbg =
+-  if !Clflags.debug then
+-    Debuginfo.inline loc dbg
+-  else
+-    dbg
++  Debuginfo.inline loc dbg
+
+ let rec substitute loc ((backend, fpc) as st) sb rn ulam =
+@@ -575,4 +572,20 @@
+       let sargs = List.map (substitute loc st sb rn) args in
+       let dbg = subst_debuginfo loc dbg in
++      let p =
++        match p, dbg with
++        | P.Parrayrefs Pgenarray, outer :: (_ :: _ as frames)
++          when Sys.getenv_opt "HAVLAK_READS" = Some "1" ->
++          let scope d = Debuginfo.Scoped_location.string_of_scopes d.Debuginfo.dinfo_scopes in
++          let origin = scope (List.hd (List.rev frames)) in
++          if List.exists (fun prefix -> String.starts_with ~prefix origin)
++               ["Som.Vector.for_each."; "Som.Vector.has_some."; "Som.Vector.remove_first."]
++          then
++            let parts = String.split_on_char '.' (scope outer) in
++            if List.exists (String.starts_with ~prefix:"JVM[int:") parts then P.Parrayrefs Pintarray
++            else if List.exists (String.starts_with ~prefix:"JVM[ref:") parts then P.Parrayrefs Paddrarray
++            else p
++          else p
++        | _ -> p
++      in
+       let (res, _) =
+         simplif_prim ~backend fpc p (sargs, List.map approx_ulam sargs) dbg in
+--- a/ocamljc.ml
++++ b/ocamljc.ml
+@@ -3541,4 +3541,21 @@
+   let counter = ref 0 in
+   let ranges = Hashtbl.create 64 in
++  let rec trace u =
++    let log op dbg =
++      let frame (d : Debuginfo.item) =
++        Printf.sprintf "%s:%d %s" d.dinfo_file d.dinfo_line
++          (Debuginfo.Scoped_location.string_of_scopes d.dinfo_scopes)
++      in
++      let frames = String.concat " => " (List.map frame dbg) in
++      Printf.eprintf "%s\t%s\t%s\n" f.label op (String.map (function '\n' -> ' ' | c -> c) frames)
++    in
++    (match u with
++     | Udirect_apply (l,_,dbg) -> log l dbg
++     | Uprim ((Pfield _ | Psetfield _),_,dbg) -> log "field" dbg
++     | Uprim ((Parrayrefs _ | Parrayrefu _ | Parraysets _ | Parraysetu _),_,dbg) -> log "array" dbg
++     | _ -> ());
++    match u with Uclosure (_,xs) -> List.iter trace xs | _ -> iter_children trace u
++  in
++  trace f.body;
+   let body = Option_opt.run ~map_children f.body |> Vector_opt.run map_children in
+   let f = { f with body = simplify_locals ranges body } in

@@ -1,0 +1,21 @@
+Havlak performance opportunities (ranked estimates)
+
+Rank  Optimization                            Potential     OCaml fork
+----  --------------------------------------  ------------  ----------
+  1   Eliminate temporary Vector allocations   Very high     No
+  2   Specialize Vector and Set operations     Very high     Helpful
+  3   Specialize dictionary entry storage      High          Helpful
+  4   Eliminate option allocations             High          No
+  5   Generate precise JVM record classes      Medium-high   Helpful
+  6   Compact enum and integer arrays          Medium        No
+  7   Specialize functor hash and equality     Medium        Helpful
+
+First, count how many of the 1.74 million vectors per iteration stay
+empty or local. Then test specialized integer and reference operations.
+
+Earlier hand edits reduced elapsed time on GraalVM / HotSpot by
+  10% /  6%  Start dictionary buckets as reference arrays
+   5% / 13%  Allocate recursive records once
+  11% / 15%  Both changes together
+
+See COMPILER-OPPORTUNITIES.md for evidence and experiment details.

@@ -1,0 +1,5 @@
+(executables
+ (names test_main)
+ (modes byte)
+ (libraries jvm jbind)
+ (link_flags (:include %{project_root}/ocamlj-gen/link_flags.sexp)))

@@ -1,0 +1,13 @@
+# M6 example: an opam package with C stubs (zarith) through the C API bridge.
+# The program's stub library (dllzarith) is recorded in ocamlj.lock, bundled into
+# the uberjar, and loaded from there; libgmp must exist on the machine that runs it.
+[project]
+name    = "org.ocaml4j.examples/zarith-capi"
+version = "0.1.0"
+main    = "src/main"
+
+[opam]
+zarith = "*"
+
+[build]
+opam-switch = "ocamlj-compat"   # the switch used by the compatibility tests; default is ocamlj-5.5.2

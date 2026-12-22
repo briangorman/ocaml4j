@@ -1,0 +1,39 @@
+--- a/ocamljc.ml
++++ b/ocamljc.ml
+@@ -484,5 +484,9 @@
+   with _ -> None
+
++(* Stock compiler-libs control. Ambiguous spans do not count. *)
++let probe_types = Hashtbl.create 512
++
+ let scan_record_sites (structure : Typedtree.structure) =
++  Hashtbl.reset probe_types;
+   Hashtbl.reset record_sites;
+   Hashtbl.reset array_sites;
+@@ -500,6 +504,7 @@
+     note (loc_key e.exp_loc);
+     (match e.exp_desc with
+-     | Texp_apply (_, (_, Arg first) :: _) ->
++     | Texp_apply (fn, (_, Arg first) :: _) ->
+          let k = loc_key e.exp_loc in
++         Hashtbl.add probe_types k (Format.asprintf "%a" Printtyp.type_expr fn.exp_type);
+          if Hashtbl.mem applications k then Hashtbl.remove array_sites k
+          else begin
+@@ -3541,4 +3546,17 @@
+   let counter = ref 0 in
+   let ranges = Hashtbl.create 64 in
++  let rec trace u =
++    (match u with
++    | Uprim (Parrayrefs Pgenarray, _, ((first : Debuginfo.item) :: _ as dbg)) ->
++        let file = List.hd (String.split_on_char '\000' first.dinfo_file) in
++        let key = file, first.dinfo_start_bol + first.dinfo_char_start,
++                  first.dinfo_start_bol + first.dinfo_char_end in
++        let ty = match Hashtbl.find_all probe_types key with [x] -> x | _ -> "missing" in
++        Printf.eprintf "%s\t%d\t%d\t%s\n" f.label first.dinfo_line (List.length dbg)
++          (String.map (function '\n' -> ' ' | c -> c) ty)
++    | _ -> ());
++    match u with Uclosure (_,xs) -> List.iter trace xs | _ -> iter_children trace u
++  in
++  trace f.body;
+   let body = Option_opt.run ~map_children f.body |> Vector_opt.run map_children in
+   let f = { f with body = simplify_locals ranges body } in

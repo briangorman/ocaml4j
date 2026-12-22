@@ -1,0 +1,13 @@
+(library
+ (name orders)
+ (modules orders)
+ (libraries jvm jbind)
+ (preprocess (action (run %{project_root}/ocamlj-gen/ppx/ocamlj_ppx.bc -index %{project_root}/ocamlj-gen/bindings/methods.idx %{input-file})))
+ (preprocessor_deps %{project_root}/ocamlj-gen/ppx/ocamlj_ppx.bc %{project_root}/ocamlj-gen/bindings/methods.idx))
+
+(executable
+ (name main)
+ (modules main)
+ (modes byte)
+ (libraries orders)
+ (link_flags (:include %{project_root}/ocamlj-gen/link_flags.sexp)))

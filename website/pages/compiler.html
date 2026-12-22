@@ -1,0 +1,107 @@
+<!-- title: The compiler: ocamljc -->
+<p class="lead"><code>ocamljc</code> is OCaml's native compiler with a JVM back end. It runs
+<code>ocamlopt</code>'s own pipeline up to Clambda, then writes one JVM class per compilation
+unit. It does not use <code>javac</code>. It is the engine for applications.</p>
+
+<h2>Pipeline</h2>
+<ol>
+  <li><strong>OCaml's front end and middle end</strong>, from compiler-libs: type checking,
+  translation to Lambda, Simplif, then Closure for closure conversion and inlining, including
+  inlining across modules through <code>.cmx</code> files.</li>
+  <li><strong>Clambda → Java text.</strong> Each unit becomes a Java class, written in a small
+  subset of Java. Functions become static methods. Integer and float expressions stay unboxed as
+  <code>long</code> and <code>double</code> within a function. Static catch and exit become
+  labelled blocks and breaks.</li>
+  <li><strong>Java text → class files</strong>, in the same process
+  (<code>backend/jvm_java.ml</code>). The JVM runs the classes with the compiled standard library
+  and the core runtime.</li>
+</ol>
+<p>ocamljc also writes <code>.cmi</code>/<code>.cmx</code> files, so units compile separately,
+as with ocamlopt. The project tool compiles from <code>.cmt</code> files that dune already
+produced, so no second front-end pass is needed.</p>
+
+<h2>Why Clambda, and why Java text</h2>
+<ul>
+  <li><strong>Clambda</strong> is closure-converted, has direct calls for known functions, and
+  is still abstract over value representation. Earlier, at Lambda, the back end would have to
+  redo closure conversion and inlining. Later, at Cmm, values are already tagged words and raw
+  pointers.</li>
+  <li><strong>Java text</strong> as the intermediate step is easy to read and debug.
+  <code>-jvm-emitter java</code> writes it out and compiles it with <code>javac</code> instead,
+  which the tests use to check the direct emitter.</li>
+</ul>
+
+<h2>Code generation</h2>
+<table>
+<tr><th>OCaml</th><th>Generated code</th></tr>
+<tr><td><code>int</code></td><td><code>long</code> with 63-bit wrapping. Boxed as <code>Long</code> when stored in a generic field, passed or returned.</td></tr>
+<tr><td><code>float</code></td><td><code>double</code>. Float arrays are a <code>FloatBlock</code> over a <code>double[]</code>. An all-float record of up to 8 fields allocated in the program is an <code>FRec1</code>…<code>FRec8</code>, a <code>FloatBlock</code> with real <code>double</code> fields.</td></tr>
+<tr><td>records, variants, tuples</td><td><code>Block0</code>…<code>Block8</code> classes with real fields, and <code>BlockN</code> beyond. A mutable record of 2–8 fields with at least one int field is a <code>TRec</code> layout class with a <code>long</code> field for each int and an <code>Object</code> field for the rest. Where the type says a field is a declared <code>int</code>, reads and writes go straight to the typed class.</td></tr>
+<tr><td>other arrays</td><td>an <code>ArrayBlock</code> over a <code>long[]</code> while every element is an int, otherwise an <code>Object[]</code></td></tr>
+<tr><td>known functions</td><td>static methods, called directly</td></tr>
+<tr><td>closures</td><td>objects with per-arity entry points, in ocamlopt's layout. Partial and over-application go through the runtime.</td></tr>
+<tr><td>local recursive functions</td><td>lifted to static methods when they are only ever called directly, with their free variables as extra parameters; no closure is built</td></tr>
+<tr><td>self tail calls</td><td>loops</td></tr>
+<tr><td>exceptions</td><td>JVM exceptions without stack traces. A <code>try</code> is a JVM handler.</td></tr>
+<tr><td>effects</td><td><code>jdk.internal.vm.Continuation</code>, as in the interpreter</td></tr>
+<tr><td>arithmetic, comparisons</td><td>JVM instructions</td></tr>
+<tr><td><code>jvm:</code> externals</td><td>one <code>invokestatic</code>/<code>invokevirtual</code>/<code>invokeinterface</code></td></tr>
+<tr><td>other C primitives</td><td>static calls into core's Java implementations</td></tr>
+</table>
+<p>Values use the runtime's own representation, so every core primitive works unchanged and
+compiled code can share values with interpreted code.</p>
+
+<h2>Using it</h2>
+<pre><code>ocamljc util.mli util.ml main.ml -o out       <span class="c"># stdlib, unix, str, threads, dynlink</span>
+out/run args
+ocamljc -g ...                                 <span class="c"># backtraces</span>
+ocamljc -shared -I out plugin.ml -o plugin.cmxs</code></pre>
+<p>In a project, ocamljc is used automatically. See <a href="projects.html#backends">Backends</a>.
+In the source tree, <code>backend/jc.sh</code> compiles against the cached standard library that
+<code>backend/jstd.sh</code> builds.</p>
+
+<h2 id="compile-speed">Compile speed</h2>
+<p>Compiling the 18 Are We Fast Yet? files takes ocamljc about as long as
+<code>ocamlopt -c</code>: 0.215 s against 0.213 s from source, and 0.184 s from the
+<code>.cmt</code> files the project tool uses (December 18, 2026).</p>
+<ul>
+  <li><strong>Units compile in parallel</strong>, each after the units it imports.</li>
+  <li><strong>Rebuilds skip work that has not changed.</strong> A unit is recompiled only when its
+  typed tree, or the compiled interface of a unit it imports, changed. The tool also keeps the
+  toolchain's key, the opam switch's package list and the Java bindings between runs.</li>
+</ul>
+<p>For the JavaFX calculator example (47 units), a clean build takes 2.2 s, a build after an edit
+to one module 0.75 s, and a build with nothing to do 0.57 s (December 21, 2026, 8 cores).</p>
+
+<h2>The standard library</h2>
+<p>The compiled standard library is built from upstream OCaml's sources. It has one local patch,
+to <code>Scanf</code>, for direct string input and smaller initial token buffers.
+<code>jstd.sh</code> caches it by compiler, flags and sources, and keeps older generations so
+that a running program is never affected by a rebuild.</p>
+
+<h2>Self-hosting</h2>
+<p>ocamljc compiles itself. <code>backend/selfhost.sh</code> builds it from a toolchain
+bootstrapped on the JVM, with no native OCaml. The <code>--fixpoint</code> stage checks that the
+compiler reproduces itself exactly, and its output is byte for byte what the native build
+produces. See <a href="toolchain.html#self-hosting-the-compiler">Self-hosting</a>.</p>
+
+<h2>Performance</h2>
+<p>On the Are We Fast Yet? benchmarks, compiled OCaml takes 1.57× Java's time on GraalVM
+and 1.48× on HotSpot, and 0.72× native ocamlopt's on both. On allocation-heavy code it is often
+faster than ocamlopt, and on float loops it is level with Java. The remaining gap comes mostly
+from representation. The generated code:</p>
+<ul>
+  <li>wraps arrays in an object and stores int arrays at 8 bytes per element;</li>
+  <li>boxes ints and floats in generic code, as Java and Scala do;</li>
+  <li>allocates options and tuples where Java code uses null;</li>
+  <li>checks for exceptions after calls that may raise.</li>
+</ul>
+<p>See <a href="performance.html">Performance</a>.</p>
+
+<h2>Testing</h2>
+<ul>
+  <li><code>backend/difftest.sh</code> runs the differential tests against ocamlopt.</li>
+  <li><code>mvn verify -Ptestsuite-jvm</code> runs OCaml's test suite with compiled code.</li>
+  <li>The opam compatibility table has a compiled column. See
+  <a href="compatibility.html">Compatibility</a>.</li>
+</ul>

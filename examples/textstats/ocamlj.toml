@@ -1,0 +1,23 @@
+# M10 example: OCaml used from elsewhere. `ocamlj lib` packages
+#   - [library]: the dune library `textstats`, for other OCaml projects (examples/textstats-consumer), and
+#   - [java]: a Java class whose static methods call OCaml functions (examples/textstats-java);
+# `ocamlj deploy` installs the jar and POM into ~/.m2 (or a repository with --repository URL).
+[project]
+name    = "org.ocaml4j.examples/textstats"
+version = "0.1.0-SNAPSHOT"   # rebuilt and installed locally: consumers lock it without a checksum
+
+[library]
+name = "textstats"
+path = "src"
+
+[java]
+class = "org.ocaml4j.examples.TextStats"
+
+[java.exports]
+wordCount    = { ocaml = "Textstats.word_count",    type = "string -> int" }
+longestWord  = { ocaml = "Textstats.longest_word",  type = "string -> string" }
+meanLength   = { ocaml = "Textstats.mean_length",   type = "string -> float" }
+isPalindrome = { ocaml = "Textstats.is_palindrome", type = "string -> bool" }
+
+[build]
+opam-switch = "ocamlj-compat"

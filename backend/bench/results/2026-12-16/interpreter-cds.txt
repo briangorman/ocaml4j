@@ -1,0 +1,2 @@
+Uberjar hello median: 0.600s
+Uberjar hello with AppCDS median: 0.384s

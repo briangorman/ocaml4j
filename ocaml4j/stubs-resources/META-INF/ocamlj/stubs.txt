@@ -1,0 +1,3 @@
+# Java stubs for the C primitives of ocaml4j's own dependencies (c-libs = "java")
+org.ocaml4j.ocaml4j.ShaStubs
+org.ocaml4j.ocaml4j.OpamCoreStubs

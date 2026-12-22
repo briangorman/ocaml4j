@@ -1,0 +1,129 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Pet adoption</title>
+<style>
+  body { font-family: system-ui, sans-serif; margin: 0; background: #f6f5f2; color: #222; }
+  header { background: #2f6f5e; color: white; padding: 1rem 2rem; }
+  header h1 { margin: 0; font-size: 1.5rem; }
+  header p { margin: .25rem 0 0; opacity: .85; }
+  main { max-width: 960px; margin: 0 auto; padding: 1rem 2rem 3rem; }
+  .filters { display: flex; gap: 1rem; align-items: end; margin: 1rem 0; flex-wrap: wrap; }
+  label { display: flex; flex-direction: column; font-size: .85rem; gap: .25rem; }
+  select, input, textarea, button { font: inherit; padding: .4rem .5rem; border: 1px solid #bbb; border-radius: 4px; }
+  button { background: #2f6f5e; color: white; border-color: #2f6f5e; cursor: pointer; }
+  button:disabled { background: #999; border-color: #999; cursor: default; }
+  .grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); gap: 1rem; }
+  .card { background: white; border-radius: 8px; padding: 1rem; box-shadow: 0 1px 3px rgba(0,0,0,.12); }
+  .card h2 { margin: 0 0 .25rem; font-size: 1.2rem; }
+  .meta { color: #666; font-size: .9rem; }
+  .badge { display: inline-block; font-size: .75rem; padding: .1rem .5rem; border-radius: 999px; margin-left: .5rem; }
+  .available { background: #d8f0e6; color: #1d5b48; }
+  .adopted { background: #eee; color: #777; }
+  dialog { border: none; border-radius: 8px; padding: 1.5rem; width: min(420px, 90vw); }
+  dialog form { display: flex; flex-direction: column; gap: .75rem; }
+  .error { color: #a12; font-size: .9rem; white-space: pre-line; }
+  .ok { color: #1d5b48; }
+  .empty { color: #666; }
+</style>
+</head>
+<body>
+<header>
+  <h1>Find a friend</h1>
+  <p>Served by Netty, handled by OCaml, stored in PostgreSQL.</p>
+</header>
+<main>
+  <div class="filters">
+    <label>Species
+      <select id="species">
+        <option value="">any</option>
+        <option>dog</option><option>cat</option><option>rabbit</option><option>bird</option>
+      </select>
+    </label>
+    <label>Status
+      <select id="status">
+        <option value="available">available</option>
+        <option value="adopted">adopted</option>
+        <option value="">any</option>
+      </select>
+    </label>
+  </div>
+  <p id="notice" class="ok"></p>
+  <div id="pets" class="grid"></div>
+</main>
+
+<dialog id="apply">
+  <form id="apply-form" method="dialog">
+    <h2 id="apply-title">Apply</h2>
+    <label>Your name <input name="applicant_name" required maxlength="100"></label>
+    <label>Email <input name="email" type="email" required maxlength="254"></label>
+    <label>Why would you be a good match? <textarea name="message" rows="4" maxlength="2000"></textarea></label>
+    <div class="error" id="apply-error"></div>
+    <div style="display:flex; gap:.5rem; justify-content:end">
+      <button type="button" id="apply-cancel" style="background:white;color:#333;border-color:#bbb">Cancel</button>
+      <button type="submit">Send application</button>
+    </div>
+  </form>
+</dialog>
+
+<script>
+const $ = id => document.getElementById(id);
+let applyingTo = null;
+
+function esc(s) {
+  return String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
+}
+
+async function loadPets() {
+  const q = new URLSearchParams();
+  if ($('species').value) q.set('species', $('species').value);
+  if ($('status').value) q.set('status', $('status').value);
+  const res = await fetch('/api/pets?' + q);
+  const pets = await res.json();
+  $('pets').innerHTML = pets.length === 0
+    ? '<p class="empty">No pets match these filters.</p>'
+    : pets.map(p => `
+      <div class="card">
+        <h2>${esc(p.name)}<span class="badge ${esc(p.status)}">${esc(p.status)}</span></h2>
+        <div class="meta">${esc(p.species)}${p.breed ? ' &middot; ' + esc(p.breed) : ''} &middot; ${p.age} ${p.age === 1 ? 'year' : 'years'}</div>
+        <p>${esc(p.description)}</p>
+        ${p.status === 'available' ? `<button data-id="${p.id}" data-name="${esc(p.name)}">Apply to adopt</button>` : ''}
+      </div>`).join('');
+}
+
+$('pets').addEventListener('click', e => {
+  const b = e.target.closest('button[data-id]');
+  if (!b) return;
+  applyingTo = b.dataset.id;
+  $('apply-title').textContent = 'Apply to adopt ' + b.dataset.name;
+  $('apply-error').textContent = '';
+  $('apply-form').reset();
+  $('apply').showModal();
+});
+$('apply-cancel').addEventListener('click', () => $('apply').close());
+
+$('apply-form').addEventListener('submit', async e => {
+  e.preventDefault();
+  const body = Object.fromEntries(new FormData(e.target));
+  const res = await fetch(`/api/pets/${applyingTo}/applications`, {
+    method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body)
+  });
+  const data = await res.json();
+  if (res.ok) {
+    $('apply').close();
+    $('notice').textContent = `Thanks, ${data.applicant_name}! Application #${data.id} received.`;
+  } else if (data.details) {
+    $('apply-error').textContent = data.details.map(d => `${d.field} ${d.message}`).join('\n');
+  } else {
+    $('apply-error').textContent = data.error;
+  }
+});
+
+$('species').addEventListener('change', loadPets);
+$('status').addEventListener('change', loadPets);
+loadPets();
+</script>
+</body>
+</html>

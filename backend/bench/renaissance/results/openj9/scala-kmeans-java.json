@@ -1,0 +1,371 @@
+{
+  "benchmarks": ["scala-kmeans-java"],
+  "format_version": 6,
+  "data": {
+    "scala-kmeans-java": {
+      "results": [{
+        "duration_ns": 211521126,
+        "uptime_ns": 1217258424
+      }, {
+        "duration_ns": 144677887,
+        "uptime_ns": 1489904346
+      }, {
+        "duration_ns": 150787817,
+        "uptime_ns": 1678381628
+      }, {
+        "duration_ns": 158709565,
+        "uptime_ns": 1872836571
+      }, {
+        "duration_ns": 160609006,
+        "uptime_ns": 2077867073
+      }, {
+        "duration_ns": 160334220,
+        "uptime_ns": 2272284505
+      }, {
+        "duration_ns": 162545116,
+        "uptime_ns": 2474936764
+      }, {
+        "duration_ns": 161562288,
+        "uptime_ns": 2674390017
+      }, {
+        "duration_ns": 163649725,
+        "uptime_ns": 2870697954
+      }, {
+        "duration_ns": 160441051,
+        "uptime_ns": 3069587747
+      }, {
+        "duration_ns": 159004488,
+        "uptime_ns": 3266120238
+      }, {
+        "duration_ns": 160711007,
+        "uptime_ns": 3461240913
+      }, {
+        "duration_ns": 160686151,
+        "uptime_ns": 3655945726
+      }, {
+        "duration_ns": 161098966,
+        "uptime_ns": 3850579246
+      }, {
+        "duration_ns": 162728051,
+        "uptime_ns": 4046085055
+      }, {
+        "duration_ns": 160287902,
+        "uptime_ns": 4254651454
+      }, {
+        "duration_ns": 160185950,
+        "uptime_ns": 4472175109
+      }, {
+        "duration_ns": 159146757,
+        "uptime_ns": 4666320519
+      }, {
+        "duration_ns": 156647836,
+        "uptime_ns": 4860221502
+      }, {
+        "duration_ns": 153433532,
+        "uptime_ns": 5050419660
+      }, {
+        "duration_ns": 155162834,
+        "uptime_ns": 5243564489
+      }, {
+        "duration_ns": 155790184,
+        "uptime_ns": 5434678479
+      }, {
+        "duration_ns": 158553440,
+        "uptime_ns": 5624711979
+      }, {
+        "duration_ns": 158564059,
+        "uptime_ns": 5819091530
+      }, {
+        "duration_ns": 155543961,
+        "uptime_ns": 6012852448
+      }, {
+        "duration_ns": 154932290,
+        "uptime_ns": 6201500752
+      }, {
+        "duration_ns": 155014105,
+        "uptime_ns": 6391243333
+      }, {
+        "duration_ns": 159994711,
+        "uptime_ns": 6579633271
+      }, {
+        "duration_ns": 157515568,
+        "uptime_ns": 6774574959
+      }, {
+        "duration_ns": 155711667,
+        "uptime_ns": 6967310980
+      }, {
+        "duration_ns": 156740481,
+        "uptime_ns": 7159170282
+      }, {
+        "duration_ns": 159363964,
+        "uptime_ns": 7347224789
+      }, {
+        "duration_ns": 158331372,
+        "uptime_ns": 7538261685
+      }, {
+        "duration_ns": 173686727,
+        "uptime_ns": 7729374233
+      }, {
+        "duration_ns": 152384920,
+        "uptime_ns": 7934462041
+      }, {
+        "duration_ns": 152640001,
+        "uptime_ns": 8118947846
+      }, {
+        "duration_ns": 151566591,
+        "uptime_ns": 8304931650
+      }, {
+        "duration_ns": 151596979,
+        "uptime_ns": 8487918697
+      }, {
+        "duration_ns": 152204461,
+        "uptime_ns": 8672796320
+      }, {
+        "duration_ns": 152210863,
+        "uptime_ns": 8864299282
+      }, {
+        "duration_ns": 151767278,
+        "uptime_ns": 9055045501
+      }, {
+        "duration_ns": 152322864,
+        "uptime_ns": 9239859974
+      }, {
+        "duration_ns": 151895360,
+        "uptime_ns": 9428012796
+      }, {
+        "duration_ns": 151446605,
+        "uptime_ns": 9614483886
+      }, {
+        "duration_ns": 152134469,
+        "uptime_ns": 9799959743
+      }, {
+        "duration_ns": 151011106,
+        "uptime_ns": 9986798865
+      }, {
+        "duration_ns": 155090127,
+        "uptime_ns": 10173390321
+      }, {
+        "duration_ns": 151515555,
+        "uptime_ns": 10361420181
+      }, {
+        "duration_ns": 159725554,
+        "uptime_ns": 10546660686
+      }, {
+        "duration_ns": 150600464,
+        "uptime_ns": 10741118915
+      }],
+      "termination": "normal"
+    }
+  },
+  "environment": {
+    "os": {
+      "virt_mem_committed": 8466227200,
+      "name": "Linux",
+      "open_fd_count": 21,
+      "available_processors": 26,
+      "phys_mem_total": 12884901888,
+      "version": "6.8.0-147-generic",
+      "arch": "amd64",
+      "max_fd_count": 1048576,
+      "swap_space_free": 0,
+      "phys_mem_free": 7732137984,
+      "swap_space_total": 0
+    },
+    "vm": {
+      "termination": "normal",
+      "name": "Eclipse OpenJ9 VM",
+      "classloading": {
+        "class_count": 2837,
+        "classes_total": 2846
+      },
+      "start_ns": 4157145590965213,
+      "mode": "JRE 25 Linux amd64-64-Bit Compressed References 20261024_392 (JIT enabled, AOT enabled)\nOpenJ9   - dcc7ee16aa\nOMR      - c2a3a9ae0\nJCL      - 3edbf43d7f7 based on jdk-25.0.5.0.3+1",
+      "args": ["-Xoptionsfile=~/.local/opt/semeru/jdk-25.0.5.0/lib/options.default", "-Xlockword:mode=default,noLockword=java/lang/String,noLockword=java/util/MapEntry,noLockword=java/util/HashMap$Entry,noLockword=org/apache/harmony/luni/util/ModifiedMap$Entry,noLockword=java/util/Hashtable$Entry,noLockword=java/lang/invoke/MethodType,noLockword=java/lang/invoke/MethodHandle,noLockword=java/lang/invoke/CollectHandle,noLockword=java/lang/invoke/ConstructorHandle,noLockword=java/lang/invoke/ConvertHandle,noLockword=java/lang/invoke/ArgumentConversionHandle,noLockword=java/lang/invoke/AsTypeHandle,noLockword=java/lang/invoke/ExplicitCastHandle,noLockword=java/lang/invoke/FilterReturnHandle,noLockword=java/lang/invoke/DirectHandle,noLockword=java/lang/invoke/ReceiverBoundHandle,noLockword=java/lang/invoke/DynamicInvokerHandle,noLockword=java/lang/invoke/FieldHandle,noLockword=java/lang/invoke/FieldGetterHandle,noLockword=java/lang/invoke/FieldSetterHandle,noLockword=java/lang/invoke/StaticFieldGetterHandle,noLockword=java/lang/invoke/StaticFieldSetterHandle,noLockword=java/lang/invoke/IndirectHandle,noLockword=java/lang/invoke/InterfaceHandle,noLockword=java/lang/invoke/VirtualHandle,noLockword=java/lang/invoke/PrimitiveHandle,noLockword=java/lang/invoke/InvokeExactHandle,noLockword=java/lang/invoke/InvokeGenericHandle,noLockword=java/lang/invoke/VarargsCollectorHandle,noLockword=java/lang/invoke/ThunkTuple", "-XX:+EnsureHashed:java/lang/Class,java/lang/Thread", "-Dcom.ibm.oti.vm.bootstrap.library.path=~/.local/opt/semeru/jdk-25.0.5.0/lib/default:~/.local/opt/semeru/jdk-25.0.5.0/lib", "-Dsun.boot.library.path=~/.local/opt/semeru/jdk-25.0.5.0/lib/default:~/.local/opt/semeru/jdk-25.0.5.0/lib", "-Djava.library.path=~/.local/opt/semeru/jdk-25.0.5.0/lib/default:~/.local/opt/semeru/jdk-25.0.5.0/lib:/usr/lib64:/usr/lib", "-Djava.home=~/.local/opt/semeru/jdk-25.0.5.0", "-Duser.dir=~/code/ocaml4j", "-Xms4g", "-Xmx4g", "--enable-native-access=ALL-UNNAMED", "--add-exports=java.base/jdk.internal.vm=ALL-UNNAMED", "--sun-misc-unsafe-memory-access=allow", "-Djava.class.path=~/.cache/ocaml4j/renaissance-0.16.2/target/renaissance-gpl-0.16.2-SNAPSHOT.jar", "-Dsun.java.command=~/.cache/ocaml4j/renaissance-0.16.2/target/renaissance-gpl-0.16.2-SNAPSHOT.jar --json ~/code/ocaml4j/backend/bench/renaissance/results/openj9/scala-kmeans-java.json --csv ~/code/ocaml4j/backend/bench/renaissance/results/openj9/scala-kmeans-java.csv scala-kmeans-java", "-Dsun.java.launcher=SUN_STANDARD"],
+      "vendor": "Eclipse OpenJ9",
+      "spec_vendor": "Oracle Corporation",
+      "spec_name": "Java Virtual Machine Specification",
+      "compiler": {
+        "name": "j9jit29",
+        "compilation_time_ms": 2564
+      },
+      "start_iso": "2026-12-08T02:20:10.426Z",
+      "collectors": [{
+        "name": "scavenge",
+        "collection_count": 0,
+        "collection_time_ms": 0
+      }, {
+        "name": "global",
+        "collection_count": 100,
+        "collection_time_ms": 1767
+      }],
+      "start_unix_ms": 1796696410426,
+      "version": "25.0.5.0.3+1-openj9-0.63.0",
+      "pools": [{
+        "name": "class storage",
+        "type": "NON_HEAP",
+        "usage": {
+          "init": 66744312,
+          "used": 18146856,
+          "committed": 78595944,
+          "max": -1
+        },
+        "peak_usage": {
+          "init": 66744312,
+          "used": 18146856,
+          "committed": 78595944,
+          "max": -1
+        }
+      }, {
+        "name": "JIT code cache",
+        "type": "NON_HEAP",
+        "usage": {
+          "init": 268435456,
+          "used": 1093888,
+          "committed": 268435456,
+          "max": 268435456
+        },
+        "peak_usage": {
+          "init": 268435456,
+          "used": 1093888,
+          "committed": 268435456,
+          "max": 268435456
+        }
+      }, {
+        "name": "tenured-LOA",
+        "type": "HEAP",
+        "usage": {
+          "init": 161061888,
+          "used": 0,
+          "committed": 161061888,
+          "max": 161061888
+        },
+        "peak_usage": {
+          "init": 161061888,
+          "used": 0,
+          "committed": 0,
+          "max": 0
+        }
+      }, {
+        "name": "nursery-survivor",
+        "type": "HEAP",
+        "usage": {
+          "init": 536870912,
+          "used": 536870912,
+          "committed": 536870912,
+          "max": 536870912
+        },
+        "peak_usage": {
+          "init": 536870912,
+          "used": 536870912,
+          "committed": 536870912,
+          "max": 536870912
+        }
+      }, {
+        "name": "JIT data cache",
+        "type": "NON_HEAP",
+        "usage": {
+          "init": 0,
+          "used": 2097152,
+          "committed": 2097152,
+          "max": 402653184
+        },
+        "peak_usage": {
+          "init": 0,
+          "used": 2097152,
+          "committed": 2097152,
+          "max": 402653184
+        }
+      }, {
+        "name": "tenured-SOA",
+        "type": "HEAP",
+        "usage": {
+          "init": 3060163584,
+          "used": 916440,
+          "committed": 3060163584,
+          "max": 3060163584
+        },
+        "peak_usage": {
+          "init": 3060163584,
+          "used": 916440,
+          "committed": 3060163584,
+          "max": 3060163584
+        }
+      }, {
+        "name": "nursery-allocate",
+        "type": "HEAP",
+        "usage": {
+          "init": 536870912,
+          "used": 111429032,
+          "committed": 536870912,
+          "max": 536870912
+        },
+        "peak_usage": {
+          "init": 536870912,
+          "used": 188611560,
+          "committed": 536870912,
+          "max": 536870912
+        }
+      }, {
+        "name": "miscellaneous non-heap storage",
+        "type": "NON_HEAP",
+        "usage": {
+          "init": 82378748,
+          "used": 14709316,
+          "committed": 85524476,
+          "max": -1
+        },
+        "peak_usage": {
+          "init": 82378748,
+          "used": 63096468,
+          "committed": 135856124,
+          "max": -1
+        }
+      }],
+      "uptime_ms": 11050,
+      "compressed_oops_mode": null,
+      "threads": {
+        "thread_count": 47,
+        "thread_count_max": 47,
+        "daemon_thread_count": 46,
+        "threads_total": 48
+      },
+      "spec_version": "25",
+      "memory": {
+        "heap_usage": {
+          "init": 4294967296,
+          "used": 648166688,
+          "committed": 4294967296,
+          "max": 4294967296
+        },
+        "nonheap_usage": {
+          "init": 417558516,
+          "used": 34834084,
+          "committed": 434653028,
+          "max": -1
+        },
+        "pending_finalization_count": 0
+      }
+    },
+    "jre": {
+      "java_version": "25.0.5.0.3",
+      "name": "IBM Semeru Runtime Open Edition",
+      "class_path": ["~/.cache/ocaml4j/renaissance-0.16.2/target/renaissance-gpl-0.16.2-SNAPSHOT.jar"],
+      "spec_version": "25",
+      "spec_vendor": "Oracle Corporation",
+      "spec_name": "Java Platform API Specification",
+      "home": "~/.local/opt/semeru/jdk-25.0.5.0",
+      "version": "25.0.5.0.3+1-LTS",
+      "java_vendor": "IBM Corporation",
+      "library_path": ["~/.local/opt/semeru/jdk-25.0.5.0/lib/default", "~/.local/opt/semeru/jdk-25.0.5.0/lib", "/usr/lib64", "/usr/lib"]
+    }
+  },
+  "suite": {
+    "git": {
+      "commit_hash": "c39a7bdf0fbe08c3d347129a37d1870d1e30ceed",
+      "commit_date": "2026-10-05T20:03:33+0200",
+      "dirty": "true"
+    },
+    "name": "Renaissance Benchmark Suite",
+    "version": "0.16.2-SNAPSHOT"
+  }
+}

@@ -1,0 +1,16 @@
+# M9 example: c-libs = "java". zarith's C primitives are replaced by Java stubs
+# written in this project (stubs/ZarithStubs.java, over java.math.BigInteger), as js_of_ocaml replaces
+# C with JavaScript. No native code is loaded or bundled: the uberjar runs on any JVM.
+# One primitive is deliberately left without a stub: `ocamlj build` reports it, and calling it
+# raises Failure, which the program catches.
+[project]
+name    = "org.ocaml4j.examples/zarith-java"
+version = "0.1.0"
+main    = "src/main"
+
+[opam]
+zarith = "*"
+
+[build]
+c-libs = "java"
+opam-switch = "ocamlj-compat"

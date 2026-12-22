@@ -1,0 +1,9 @@
+(library
+ (name tstubs)
+ (modules tstubs)
+ (foreign_stubs (language c) (names tstubs)))
+(executable
+ (name main)
+ (modes byte)
+ (modules main)
+ (libraries tstubs unix))

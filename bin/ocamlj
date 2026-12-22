@@ -1,0 +1,104 @@
+#!/usr/bin/env bash
+# ocamlj: run an OCaml bytecode executable on the JVM.
+#
+#   ocamlj [--cp a.jar:b.jar] [--fibers=continuation|unwind] program.byte [args...]
+#   ocamlj -p                         list primitives (used by ocamlc -use-runtime)
+#   ocamlj ocamlc app.ml -o app.byte  compile to bytecode with the Jvm library (ocaml-lib/ocamlc.sh)
+# (bin/ocamljc compiles OCaml to Java classes instead.)
+#
+# Jars given with --cp (or $OCAMLJ_CLASSPATH) go on the JVM's real classpath,
+# so that libraries such as JDBC drivers see them.
+set -euo pipefail
+
+self="$(readlink -f "${BASH_SOURCE[0]}")"
+root="$(cd "$(dirname "$self")/.." && pwd)"
+lib="$root/launcher/target/lib"
+launcher_jar="$root/launcher/target/ocaml4j-launcher-$(<"$root/core/target/classes/META-INF/ocaml4j/version").jar"
+
+# OCAMLJ_JAVA_HOME overrides JAVA_HOME for the program only (tests/qemu/run.sh runs programs on
+# an emulated JDK while Maven itself uses JAVA_HOME).
+[[ -n "${OCAMLJ_JAVA_HOME:-}" ]] && JAVA_HOME="$OCAMLJ_JAVA_HOME"
+if [[ -z "${JAVA_HOME:-}" && -d "$HOME/.local/opt/graalvm-community-openjdk-25.0.2+10.1" ]]; then
+  JAVA_HOME="$HOME/.local/opt/graalvm-community-openjdk-25.0.2+10.1"
+  # the macOS archive keeps the JDK under Contents/Home
+  [[ ! -d "$JAVA_HOME/Contents/Home" ]] || JAVA_HOME="$JAVA_HOME/Contents/Home"
+fi
+java="${JAVA_HOME:+$JAVA_HOME/bin/}java"
+
+user_cp="${OCAMLJ_CLASSPATH:-}"
+fiber_opts=()
+while [[ $# -gt 0 ]]; do
+  case "$1" in
+    --cp|-cp|--classpath)
+      user_cp="${user_cp:+$user_cp:}$2"; shift 2 ;;
+    --cp=*)
+      user_cp="${user_cp:+$user_cp:}${1#--cp=}"; shift ;;
+    --fibers=unwind|--fibers=continuation) fiber_opts=(-Docamlj.fibers="${1#--fibers=}"); shift ;;
+    --fibers=*) echo "ocamlj: unknown fiber backend '${1#--fibers=}' (continuation or unwind)" >&2; exit 2 ;;
+    *) break ;;
+  esac
+done
+
+# The OCaml toolchain on the JVM, bootstrapped from the OCaml source distribution
+# (toolchain/bootstrap): ocamlj toolchain bootstrap [options] | check [PREFIX].
+if [[ "${1:-}" == toolchain ]]; then
+  [[ ! -f "$root/SDK_VERSION" ]] || {
+    echo "ocamlj: toolchain bootstrap and check require a source checkout" >&2
+    exit 2
+  }
+  case "${2:-}" in
+    bootstrap|check) exec "$root/toolchain/bootstrap/$2.sh" "${@:3}" ;;
+    *) echo "usage: ocamlj toolchain bootstrap [--prefix DIR] [--source TARBALL] [-j N] [--fixpoint]" >&2
+       echo "       ocamlj toolchain check [PREFIX]" >&2; exit 2 ;;
+  esac
+fi
+
+# ocamlc with this runtime and the Jvm library: bytecode for the interpreter
+if [[ "${1:-}" == ocamlc ]]; then
+  exec "$root/ocaml-lib/ocamlc.sh" "${@:2}"
+fi
+
+# Project tool commands (ocamlj new/deps/build/run/test/jar/uberjar/licenses).
+case "${1:-}" in
+  new|deps|build|run|test|lsp|jar|uberjar|licenses|stubs|lib|deploy|repl|compiled|help)
+    tool_jar="$root/tool/target/ocaml4j-tool-$(<"$root/core/target/classes/META-INF/ocaml4j/version").jar"
+    if [[ ! -f "$tool_jar" ]]; then
+      echo "ocamlj: project tool not built; run 'mvn -DskipTests package' in $root" >&2
+      exit 3
+    fi
+    sdk_opts=()
+    [[ ! -f "$root/SDK_VERSION" ]] || sdk_opts=(-Docamlj.sdk=true)
+    tool_cp="$tool_jar:$root/tool/target/lib/*"
+    # class data sharing, as for programs below: a no-op build starts 0.15 s sooner
+    tool_cds=()
+    if [[ "${OCAMLJ_CDS:-1}" != 0 ]] && mkdir -p "${XDG_CACHE_HOME:-$HOME/.cache}/ocaml4j/cds" 2>/dev/null; then
+      key=$(printf 'tool|%s|%s' "$tool_cp" "$(stat -c %Y "$tool_jar" 2>/dev/null || stat -f %m "$tool_jar")" | cksum | cut -d' ' -f1)
+      tool_cds=(-XX:+AutoCreateSharedArchive -XX:SharedArchiveFile="${XDG_CACHE_HOME:-$HOME/.cache}/ocaml4j/cds/$key.jsa" -Xlog:cds=off -Xlog:cds+dynamic=off)
+    fi
+    exec "$java" ${tool_cds[@]+"${tool_cds[@]}"} ${OCAMLJ_TOOL_JAVA_OPTS:-} ${fiber_opts[@]+"${fiber_opts[@]}"} ${sdk_opts[@]+"${sdk_opts[@]}"} -Docamlj.home="$root" -Docamlj.heap="${OCAMLJ_HEAP:-4g}" \
+      -cp "$tool_cp" org.ocaml4j.tool.Ocamlj "$@" ;;
+esac
+
+if [[ ! -f "$launcher_jar" ]]; then
+  echo "ocamlj: launcher not built; run 'mvn -DskipTests package' in $root" >&2
+  exit 3
+fi
+
+cp="$launcher_jar:$lib/*${user_cp:+:$user_cp}"
+# Class data sharing (M8 startup): the JDK keeps an archive of the runtime's loaded classes, per
+# class path, and maps it at startup (about a third faster). OCAMLJ_CDS=0 turns it off.
+cds_opts=()
+# The JDK can only archive class paths of jars; any other entry (a directory) disables it.
+cds_ok=1
+IFS=: read -ra cp_entries <<< "${user_cp:-}"
+for e in ${cp_entries[@]+"${cp_entries[@]}"}; do [[ -z "$e" || "$e" == *.jar ]] || cds_ok=0; done
+if [[ "${OCAMLJ_CDS:-1}" != 0 && $cds_ok == 1 ]]; then
+  cds_dir="${XDG_CACHE_HOME:-$HOME/.cache}/ocaml4j/cds"
+  if mkdir -p "$cds_dir" 2>/dev/null; then
+    key=$(printf '%s|%s' "$cp" "$(stat -c %Y "$launcher_jar" 2>/dev/null || stat -f %m "$launcher_jar")" | cksum | cut -d' ' -f1)
+    cds_opts=(-XX:+AutoCreateSharedArchive -XX:SharedArchiveFile="$cds_dir/$key.jsa" -Xlog:cds=off -Xlog:cds+dynamic=off)
+  fi
+fi
+# Default maximum heap; override with OCAMLJ_HEAP or -Xmx in OCAMLJ_JAVA_OPTS.
+exec "$java" -Xmx"${OCAMLJ_HEAP:-4g}" ${cds_opts[@]+"${cds_opts[@]}"} ${OCAMLJ_JAVA_OPTS:-} ${fiber_opts[@]+"${fiber_opts[@]}"} --add-exports=java.base/jdk.internal.vm=ALL-UNNAMED --add-exports=java.base/jdk.internal.access=ALL-UNNAMED --enable-native-access=ALL-UNNAMED --sun-misc-unsafe-memory-access=allow \
+  -cp "$cp" org.ocaml4j.launcher.Main "$@"

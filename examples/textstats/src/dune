@@ -1,0 +1,3 @@
+(library
+ (name textstats)
+ (libraries str))

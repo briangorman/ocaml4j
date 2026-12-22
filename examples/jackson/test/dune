@@ -1,0 +1,5 @@
+(executables
+ (names test_orders)
+ (modes byte)
+ (libraries orders)
+ (link_flags (:include %{project_root}/ocamlj-gen/link_flags.sexp)))

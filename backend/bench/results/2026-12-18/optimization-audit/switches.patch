@@ -1,0 +1,94 @@
+diff --git a/backend/ocamljc.ml b/backend/ocamljc.ml
+index 7ac0797..d456eaf 100644
+--- a/backend/ocamljc.ml
++++ b/backend/ocamljc.ml
+@@ -14,6 +14,9 @@
+ 
+    The class is generated as Java text, which keeps the generator readable. Jvm_java compiles
+    that text to class files in this process; -jvm-emitter java writes it for javac instead. *)
++let audit_off = String.split_on_char ',' (Option.value ~default:"" (Sys.getenv_opt "OCAMLJC_OFF"))
++let on name = not (List.mem name audit_off)
++let when_on name f x = if on name then f x else x
+ 
+ open Clambda
+ module V = Backend_var
+@@ -4299,11 +4302,12 @@ let has_second_version state lbl =
+ let compile_function state out (f : ufunction) =
+   let counter = ref 0 in
+   let ranges = Hashtbl.create 64 in
+-  let body = Option_opt.run ~map_children f.body |> Vector_opt.run map_children in
+-  let body = Option_return.run ~map_children ~producer:(has_second_version state) body in
+-  let body = simplify_locals ranges body in
+-  let body = Load_cse.run ~map_children body in
++  let body = when_on "option_opt" (Option_opt.run ~map_children) f.body |> when_on "vector_opt" (Vector_opt.run map_children) in
++  let body = when_on "option_return" (Option_return.run ~map_children ~producer:(has_second_version state)) body in
++  let body = when_on "ranges" (simplify_locals ranges) body in
++  let body = when_on "load_cse" (Load_cse.run ~map_children) body in
+   let body =
++    if not (on "raw_storage") then body else
+     Raw_storage.run ~map_children body
+       ~field:(fun dbg ~set n -> array_field state dbg ~set n <> None)
+       ~buffer:(fun dbg n -> array_field ~buffer:true state dbg ~set:true n <> None)
+@@ -4313,6 +4317,7 @@ let compile_function state out (f : ufunction) =
+       ~maker:(fun dbg -> array_site dbg = Some Polymorphic)
+   in
+   let body =
++    if not (on "option_fields") then body else
+     Option_fields.run ~map_children body ~field:(option_field state)
+       ~block:(fun dbg mut shape n k ->
+         option_mask state dbg land (1 lsl k) <> 0
+@@ -5047,10 +5052,12 @@ let emit_unit ~outdir ~unit_name ~visible_units ~required ~direct_prims
+       out = Buffer.create 32768;
+     }
+   in
+-  let main, consts = unbox_closures main consts in
+-  let main, consts = prove_fields state main consts in
+-  let main, consts = infer_ints main consts in
+-  let main, consts = infer_floats main consts in
++  let skip f m c = f m c in
++  let opt name f = if on name then skip f else fun m c -> (m, c) in
++  let main, consts = opt "unbox_closures" unbox_closures main consts in
++  let main, consts = opt "prove_fields" (prove_fields state) main consts in
++  let main, consts = opt "infer_ints" infer_ints main consts in
++  let main, consts = opt "infer_floats" infer_floats main consts in
+   proven_store := (fun _ _ -> false);
+   proven_arrays := [];
+   Hashtbl.reset known_closures;
+@@ -5059,7 +5066,7 @@ let emit_unit ~outdir ~unit_name ~visible_units ~required ~direct_prims
+   let cls = class_of_unit unit_name in
+   analyse_calls ~note:note_known_closures ~known:known_callee state main consts;
+   let funs = List.map fst (unit_functions main consts) in
+-  Hashtbl.iter (Hashtbl.replace state.option_returns)
++  if on "option_return" then Hashtbl.iter (Hashtbl.replace state.option_returns)
+     (Option_return.producers ~iter_children ~imported:(has_second_version state) funs);
+   Hashtbl.iter
+     (fun lbl (_ : ufunction) ->
+@@ -5663,8 +5670,8 @@ let mark_iterators lam =
+     if lf.attr.inline = Default_inline && (not lf.attr.stub) && (not lf.attr.is_a_functor) then
+       match go false lf.body with
+       | () ->
+-          if !applies || !to_iterator || Vector_opt.constructor lf || Option_opt.producer lf.body then Some true
+-          else if !forwards && !size <= forwarder_max_size then Some false
++          if (on "hints" && (!applies || !to_iterator)) || (on "vector_opt" && Vector_opt.constructor lf) || (on "option_opt" && Option_opt.producer lf.body) then Some true
++          else if on "hints" && !forwards && !size <= forwarder_max_size then Some false
+           else None
+       | exception Exit -> None
+     else None
+@@ -5714,12 +5721,12 @@ let rec compile_typed direct_prims ~modname ~output_prefix ~ppf_dump (structure,
+       let program =
+         { program with
+           Lambda.code =
+-            mark_iterators
+-              (mark_tail_calls (lift_local_functions
+-                    (loopify
+-                       (prune_modules ~module_ident:program.Lambda.module_ident
++            when_on "mark_iterators" mark_iterators
++              (mark_tail_calls (when_on "lift" lift_local_functions
++                    (when_on "loopify" loopify
++                       (when_on "prune" (fun l -> l) @@ (if on "prune" then prune_modules else fun ~module_ident:_ ~exported:_ l -> l) ~module_ident:program.Lambda.module_ident
+                           ~exported:(match coercion with Typedtree.Tcoerce_structure (l, _) -> List.length l | _ -> max_int)
+-                        @@ Functor_inline.run ~import:imported_functor ~module_ident:program.Lambda.module_ident
++                        @@ (if on "functor_inline" then Functor_inline.run else fun ?int_types:_ ~import:_ ~module_ident:_ l -> l) ~import:imported_functor ~module_ident:program.Lambda.module_ident
+                           ~int_types:(function
+                             | Debuginfo.Scoped_location.Loc_known { loc; _ } -> Hashtbl.find_opt application_ints (loc_key loc)
+                             | Loc_unknown -> None)

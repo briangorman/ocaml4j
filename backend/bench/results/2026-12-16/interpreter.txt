@@ -1,0 +1,22 @@
+program        ocamlopt  ocamlrun    ocamlj  j/run     j 1st  run proc    j proc j/run proc   (ms; steady = median of last 6)
+bdd               111.8    1513.0    2158.6  1.43x    4785.2     18866     29571      1.57x
+binarytrees        61.5     276.7     338.8  1.22x    1272.4      3349      6168      1.84x
+boyer             160.6     553.8    2023.6  3.65x    4917.4      6789     30384      4.48x
+fannkuch          224.9    2774.2    2630.3  0.95x    5151.6     33786     34532      1.02x
+fib                 2.7      12.7       8.1  0.64x     242.8       189      1376      7.28x
+hamming            37.9     125.1     195.6  1.56x    1335.4      1600      5195      3.25x
+knucleotide       335.0     780.0    1493.7  1.91x    6822.9     10732     25905      2.41x
+mandelbrot         19.2     421.7     187.4  0.44x    1893.6      5143      6209      1.21x
+nbody               9.2     438.8      50.9  0.12x    1254.4      5272      2943      0.56x
+nucleic            22.4     434.0     370.2  0.85x    2727.4      5214      9683      1.86x
+objects            12.0      61.5     197.7  3.22x    2342.9       796      7682      9.66x
+printf             54.5     709.0     748.8  1.06x    4103.6      8535     18224      2.14x
+sieve              91.6     331.0     394.2  1.19x    2495.3      4052      7821      1.93x
+sorting           227.2     671.2     878.0  1.31x    4576.0      7980     16057      2.01x
+spectralnorm       16.3     190.6      72.3  0.38x     913.9      2326      2492      1.07x
+takc               14.6     144.6     127.0  0.88x     916.6      1763      3015      1.71x
+taku               15.1     185.2     223.0  1.20x     906.6      2288      4072      1.78x
+geometric mean: ocamlj steady / ocamlrun 1.00x; whole process 2.08x; ocamlj steady / ocamlopt 7.97x
+compile typecore.ml with ocamlc, ocamlrun: 2290 ms (median of 3)
+compile typecore.ml with ocamlc, ocamlj: 13344 ms (median of 3)
+compile typecore.ml with ocamlc, ocamlj 1 JIT thread: 15042 ms (median of 3)

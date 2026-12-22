@@ -1,0 +1,21 @@
+workload,vm,fork,variant,ms,bytes_per_iter,gc_ms
+tables,hotspot,0,Make base,34.144,17275214,13
+tables,hotspot,0,Make,33.062,15765145,15
+tables,hotspot,0,user base,34.119,17169575,14
+tables,hotspot,0,user,33.2785,15670607,15
+tables,hotspot,0,specialized,28.607,10852775,14
+tables,hotspot,1,Make,33.1505,15770879,14
+tables,hotspot,1,user base,33.9175,17197163,13
+tables,hotspot,1,user,33.021,15653524,13
+tables,hotspot,1,specialized,28.544,10856840,15
+tables,hotspot,1,Make base,33.851,17319794,14
+tables,hotspot,2,user base,34.1605,17196794,14
+tables,hotspot,2,user,33.271,15668505,14
+tables,hotspot,2,specialized,28.45,10858516,15
+tables,hotspot,2,Make base,34.0575,17318623,14
+tables,hotspot,2,Make,33.25,15774459,15
+tables,hotspot,3,user,33.1965,15668877,14
+tables,hotspot,3,specialized,28.4965,10866279,14
+tables,hotspot,3,Make base,33.9535,17323743,16
+tables,hotspot,3,Make,33.462,15771859,14
+tables,hotspot,3,user base,33.761,17207471,13

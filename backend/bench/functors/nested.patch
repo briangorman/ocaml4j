@@ -1,0 +1,44 @@
+--- a/functor_inline.ml
++++ b/functor_inline.ml
+@@ -100,6 +100,6 @@
+ (* What is known of a toplevel value *)
+ type approx =
+-  | Functor of def
++  | Functor of def Lazy.t
+   | Block of approx array
+   | Extern of Clambda.value_approximation
+   | Unknown
+@@ -117,7 +117,7 @@
+     if is_functor lf && List.for_all (Hashtbl.mem functors) free && size lf.body <= max_size then begin
+       let def = { lf; uses = List.map (fun id -> (id, fst (Hashtbl.find functors id))) free } in
+       exported := (label, def) :: !exported;
+-      Hashtbl.replace functors id (label, def)
++      Hashtbl.replace functors id (label, lazy def)
+     end
+   in
+   let rec approx env = function
+@@ -140,10 +140,13 @@
+     | _ -> Unknown
+   in
+   (* the functors it uses get identifiers of this unit, and have to be expanded too *)
+-  let imported def =
++  (* A signature wrapper can call a functor that calls another functor.
++     Rename each level in the importing unit, only when expansion reaches
++     the callee. This keeps the size budget in charge of the traversal. *)
++  let rec imported def =
+     let use (id, label) =
+       let id' = Ident.rename id in
+-      Option.iter (fun d -> Hashtbl.replace functors id' (label, d)) (import label);
++      Option.iter (fun d -> Hashtbl.replace functors id' (label, lazy (imported d))) (import label);
+       (id, id')
+     in
+     match List.map use def.uses with
+@@ -156,7 +159,7 @@
+   in
+   let callee env f =
+     match approx env f with
+-    | Functor def -> Some def
++    | Functor def -> Some (Lazy.force def)
+     | Extern (Value_closure (fd, _)) -> Option.map imported (import fd.fun_label)
+     | _ -> None
+   in

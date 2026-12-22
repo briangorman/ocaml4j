@@ -1,0 +1,59 @@
+<!-- title: Packaging and deployment -->
+<p class="lead">An ocamlj project ships as a thin jar, a single runnable uberjar, or a library
+published to a Maven repository. Jars run with plain <code>java -jar</code>.</p>
+
+<h2>Artifacts</h2>
+<table>
+<tr><th>Command</th><th>Produces</th><th>For</th></tr>
+<tr><td><code>ocamlj jar</code></td><td><code>target/NAME-VERSION.jar</code>, plus its dependencies in <code>target/lib/</code>, referenced from the manifest's <code>Class-Path</code>. A POM goes under <code>META-INF/maven/</code>.</td><td>Running an application whose dependencies are installed alongside it</td></tr>
+<tr><td><code>ocamlj uberjar</code></td><td><code>target/NAME-VERSION-standalone.jar</code>: the program, the runtime, every Maven dependency and the C stub libraries</td><td>Running anywhere with <code>java -jar</code></td></tr>
+<tr><td><code>ocamlj lib</code></td><td>A library jar and POM, for OCaml and/or Java consumers</td><td><a href="ocaml-from-java.html">OCaml from Java</a>, and OCaml libraries through Maven</td></tr>
+<tr><td><code>ocamlj deploy</code></td><td>The <code>lib</code> jar, installed into <code>~/.m2</code> or deployed with <code>--repository URL</code></td><td>Publishing</td></tr>
+</table>
+
+<h2>What is in an uberjar</h2>
+<ul>
+  <li><strong>The program.</strong> With the compiled backend these are JVM classes, with a
+  <code>Main</code> class as the entry point, and no bytecode or interpreter. With the
+  interpreter backend, the bytecode is the resource <code>ocaml/program.byte</code>, started by
+  the launcher.</li>
+  <li><strong>Every Maven dependency</strong>, merged into one jar. Service files
+  (<code>META-INF/services</code>) are merged, while signatures and <code>module-info</code> are
+  dropped.</li>
+  <li><strong>The C stub libraries</strong> of opam packages in native mode. They are extracted
+  to a cache directory at start-up. In java mode the jar holds no C at all. See <a href="c-libraries.html">C libraries</a>.</li>
+  <li><strong>License files</strong> of every component under
+  <code>META-INF/LICENSES/&lt;component&gt;/</code>, with a report in
+  <code>META-INF/LICENSES/REPORT.txt</code> (also written to
+  <code>target/licenses.txt</code>).</li>
+  <li><strong>A manifest</strong> that enables native access and the JDK exports the runtime
+  needs (<code>jdk.internal.vm</code> for effects). No extra <code>java</code> flags are
+  needed.</li>
+</ul>
+
+<h2>Licenses</h2>
+<p><code>ocamlj licenses</code> prints the license of everything a jar would bundle: Maven
+artifacts, opam packages, the runtime and C stub libraries. Copyleft licenses (including MPL and
+EPL) and unknown licenses are flagged for review. <code>uberjar</code> runs the same report
+automatically.</p>
+
+<h2>Which JVM</h2>
+<ul>
+  <li><strong>Compiled programs</strong> are plain JVM bytecode and need no Truffle. They run
+  on GraalVM and on stock OpenJDK with HotSpot (JDK 25). Other JVMs, such as OpenJ9, are not
+  targets. See <a href="performance.html">Performance</a> for
+  how each does.</li>
+  <li><strong>The interpreter</strong> needs a JIT-enabled Truffle runtime to be fast: GraalVM,
+  or OpenJDK with the Graal compiler. On other JDKs it runs interpreter-only, with Truffle's
+  warning.</li>
+</ul>
+
+<h2>Running in containers</h2>
+<p>The example uberjars are tested with <code>java -jar</code> in a clean
+<code>eclipse-temurin:25-jre</code> container, with nothing else installed. Run
+<code>examples/run.sh --services</code> to repeat this.</p>
+
+<h2>JVM options</h2>
+<p><code>[run] jvm-options</code> in <code>ocamlj.toml</code> applies to <code>ocamlj run</code>
+and <code>test</code>. For a jar, pass the options to <code>java</code>:</p>
+<pre><code>java -Xmx3g -Docamlj.masterLock=false -jar target/app-0.1.0-standalone.jar</code></pre>

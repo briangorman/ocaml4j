@@ -1,0 +1,84 @@
+<!-- title: Getting started -->
+<p class="lead">Install a JDK, put ocaml4j on your <code>PATH</code>, and compile a first program.
+Projects with Maven and opam dependencies also need opam.</p>
+
+<h2>Requirements</h2>
+<ul>
+  <li><strong>JDK 25.</strong> GraalVM CE 25 is recommended. Its Graal compiler JIT-compiles the
+  bytecode interpreter's hot paths. Compiled programs also run on stock OpenJDK (HotSpot).</li>
+  <li><strong>Linux or macOS</strong>, x86-64 or AArch64. Linux x86-64 is the most tested.</li>
+  <li><strong>For projects:</strong> opam and OCaml 5.5.2. The project tool can create its own
+  switch and install Dune on first use.</li>
+</ul>
+
+<h2>Install the SDK</h2>
+<p>The host-specific SDK archive bundles both launchers, the compiled standard library and the
+JVM runtime. Extract it and add its <code>bin</code> directory to <code>PATH</code>. A single
+OCaml file needs nothing else:</p>
+<pre><code>export PATH="/path/to/extracted-ocaml4j-sdk/bin:$PATH"
+printf 'let () = print_endline "Hello from OCaml"\n' &gt; hello.ml
+ocamljc hello.ml -o hello
+hello/run</code></pre>
+<p><code>ocamljc</code> writes JVM classes into <code>hello/</code> along with a
+<code>run</code> script. To produce an SDK archive yourself, build from source (below) and run
+<code>scripts/package-sdk.py</code>. <code>tests/sdk-smoke.sh ARCHIVE</code> tests an extracted
+installation.</p>
+
+<h2>Build from source</h2>
+<p>You need JDK 25, Maven 3.9, Python 3, GNU make, Bash, <code>patch</code>, and an opam switch
+with OCaml 5.5.2. From a Linux checkout:</p>
+<pre><code>opam install dune ocamlfind
+scripts/capped.sh -m 6G -t 1200 mvn -DskipTests package     <span class="c"># runtime, launcher, tool</span>
+bin/ocamlj toolchain bootstrap                                <span class="c"># OCaml's tools, built on the JVM</span>
+(cd backend &amp;&amp; ../scripts/capped.sh -m 4G -t 600 opam exec -- dune build)   <span class="c"># ocamljc</span>
+backend/jstd.sh                                               <span class="c"># the compiled standard library</span>
+export PATH="$PWD/bin:$PATH"</code></pre>
+<p><code>scripts/capped.sh</code> runs a command with a memory cap and a timeout. The
+repository runs every build and test through it. See
+<a href="development.html#resource-safety">resource safety</a>.</p>
+<p>You can also build without a native OCaml at all. <code>ocamlj toolchain bootstrap</code>
+builds OCaml 5.5.2 from its source release on the JVM, and <code>backend/selfhost.sh</code>
+then builds the compiler with it. See <a href="toolchain.html">Bootstrap and
+self-hosting</a>.</p>
+
+<h2>A first project</h2>
+<pre><code>ocamlj new myapp &amp;&amp; cd myapp
+ocamlj run          <span class="c"># resolve deps, write ocamlj.lock, dune build, compile, run</span>
+ocamlj test         <span class="c"># run every test executable under test/</span>
+ocamlj uberjar      <span class="c"># target/myapp-0.1.0-standalone.jar</span>
+java -jar target/myapp-0.1.0-standalone.jar</code></pre>
+<p><code>ocamlj new</code> writes an <code>ocamlj.toml</code>, a <code>dune-project</code>,
+<code>src/main.ml</code>, a test and a <code>.gitignore</code>. The generated program already
+calls Java:</p>
+<pre><code><span class="k">let</span> () =
+  <span class="k">let</span> version = [%jvm Java.Lang.System.getProperty "java.version"] <span class="k">in</span>
+  <span class="k">let</span> sb = [%jvm Java.Lang.StringBuilder.create "Hello from OCaml on Java "] <span class="k">in</span>
+  ignore (sb#!append version);
+  print_endline (sb#!toString ())</code></pre>
+<p>The first <code>ocamlj</code> command that needs opam creates the switch
+<code>ocamlj-5.5.2</code>. This happens once and takes a few minutes. It uses
+<code>--no-switch</code>, so your current opam switch never changes. To use an existing 5.5.2
+switch instead, set <code>OCAMLJ_OPAM_SWITCH</code>.</p>
+
+<h3>Add dependencies</h3>
+<pre><code>[maven]
+"com.h2database:h2" = "2.3.232"
+
+[opam]
+yojson = "*"</code></pre>
+<p>The next <code>ocamlj run</code> resolves both, records exact versions and checksums in
+<code>ocamlj.lock</code>, and generates typed bindings for every Java class your sources
+mention. Continue with <a href="projects.html">Projects</a> and
+<a href="java-interop.html">Calling Java</a>.</p>
+
+<h2>Running existing bytecode</h2>
+<p>Any program compiled by <code>ocamlc</code> 5.5.2 runs on the interpreter as is:</p>
+<pre><code>ocamlc hello.ml -o hello.byte
+ocamlj hello.byte</code></pre>
+<p>See <a href="single-programs.html">Single programs</a> for the other ways to compile and
+run files without a project.</p>
+
+<h2>Editor setup</h2>
+<p><code>ocamlj lsp</code> is a language server: ocaml-lsp, plus completion of Java packages,
+classes and methods. Point your editor at it in the project directory. See
+<a href="editors.html">Editors</a>.</p>

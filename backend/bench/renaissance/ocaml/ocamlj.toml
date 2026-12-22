@@ -1,0 +1,20 @@
+# The OCaml side of the Renaissance comparison (backend/bench/renaissance/README.md): ports of
+# Renaissance workloads, compiled to JVM classes by ocamljc and packaged with a Java facade
+# (org.renaissance.ocaml4j.OCamlWorkloads) that the benchmark classes call.
+[project]
+name    = "org.ocaml4j.bench/renaissance-ocaml"
+version = "0.1.0"
+
+[library]
+name = "renaissance_ocaml"
+path = "src"
+
+[java]
+class  = "org.renaissance.ocaml4j.OCamlWorkloads"
+module = "Workloads"
+
+[opam]
+domainslib = "0.5.2"
+
+[build]
+opam-switch = "ocamlj-compat"

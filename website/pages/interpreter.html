@@ -1,0 +1,79 @@
+<!-- title: The bytecode interpreter -->
+<p class="lead">The interpreter is a Truffle language that loads the <code>.byte</code> files a
+normal <code>ocamlc</code> produces and runs them on the shared runtime. On GraalVM, its hot
+paths are JIT-compiled.</p>
+
+<h2>Its role</h2>
+<p>The compiler is the engine for applications. The interpreter has two jobs:</p>
+<ol>
+  <li><strong>Running bytecode on the JVM unchanged</strong>: programs built by
+  <code>ocamlc</code> (<code>ocamlj prog.byte</code>), projects with
+  <code>backend = "interpreter"</code>, and the OCaml toolchain itself: ocamlc, dune, menhir, ppx
+  drivers and the toplevel.</li>
+  <li><strong>Bootstrapping</strong>: OCaml's tools running on the interpreter build the
+  compiler and the standard library from source, with only a JDK. See
+  <a href="toolchain.html">Bootstrap</a>.</li>
+</ol>
+<p>Its performance work therefore targets cold-code speed for the toolchain.</p>
+
+<h2>Design</h2>
+<ul>
+  <li><strong>One Truffle root node per OCaml function.</strong> Functions are found from the
+  code offsets in <code>CLOSURE</code>/<code>CLOSUREREC</code>, plus the entry point.</li>
+  <li><strong>Dispatch</strong> is a loop over the bytecode, using Truffle's standard
+  bytecode-interpreter pattern. The operand stack lives in frame slots indexed by stack depth,
+  so <code>ACC</code>, <code>PUSH</code> and <code>POP</code> become plain slot reads and
+  writes.</li>
+  <li><strong>Calls.</strong> Each <code>APPLY</code> site has a call node with an inline cache,
+  so Graal can inline across OCaml functions.</li>
+  <li><strong>Exceptions.</strong> <code>RAISE</code> throws a Java exception. Each function
+  keeps its active trap frames and catches it there.</li>
+  <li><strong>Long loops</strong> are compiled while they run, by on-stack replacement.</li>
+  <li><strong>Primitives</strong> are bound per <code>C_CALL</code> site the first time it
+  runs. A missing primitive fails only if it is actually called.</li>
+  <li><strong>Debug information</strong> from the bytecode's <code>DBUG</code> section makes
+  <code>Printexc</code> backtraces match <code>ocamlrun</code>'s, and maps Java stack traces,
+  the debugger and the profiler to <code>.ml</code> lines.</li>
+</ul>
+<p>The Truffle Bytecode DSL was considered and rejected. It supports only forward branches, was
+an experimental API, and fits neither OCaml's operand stack nor its exception trap frames.</p>
+
+<h2>Tail calls</h2>
+<p>OCaml guarantees that tail calls use no stack. Loops written as recursion, continuation-passing
+style and state machines all depend on it. The JVM has no tail calls, so:</p>
+<ol>
+  <li><strong>Self tail calls become loops.</strong> The new arguments are written into the frame
+  and execution jumps back to the entry. There is no call and no allocation, and Graal compiles it
+  as an ordinary loop.</li>
+  <li><strong>Other tail calls use a trampoline.</strong> The callee returns a tail-call marker,
+  and every non-tail call site loops while it gets one. The trampoline has its own inline cache,
+  and once inlined, escape analysis removes the marker.</li>
+</ol>
+<p>The stack stays constant for any chain of tail calls, including mutual recursion and calls to
+unknown closures.</p>
+
+<h2>Stack depth</h2>
+<p>Each OCaml call becomes several Java frames. The thread that runs the program gets a large
+stack (4 GB of address space by default, of which only the pages used consume memory). A
+call-depth limit raises OCaml's <code>Stack_overflow</code> after 2M nested calls, well before
+the JVM stack runs out. A real <code>StackOverflowError</code> is still converted at call
+boundaries for threads ocamlj doesn't control.</p>
+
+<h2>Effects</h2>
+<p>The interpreter runs effects with one of two backends:</p>
+<table>
+<tr><th>Backend</th><th>How</th></tr>
+<tr><td>Continuations (default)</td><td><code>jdk.internal.vm.Continuation</code>, the one-shot delimited continuation that virtual threads are built on. A handler runs its fiber inside a continuation, and <code>perform</code> yields it.</td></tr>
+<tr><td>Unwind (<code>--fibers=unwind</code>)</td><td>Portable. <code>perform</code> unwinds with an exception, and each OCaml frame records its state. <code>continue</code> replays the frames, each resuming at its saved position.</td></tr>
+</table>
+<p>Both pass the same effects tests.</p>
+
+<h2>JIT</h2>
+<p>On GraalVM, or OpenJDK with the Graal compiler, Truffle compiles hot OCaml functions to
+machine code. On other JDKs the interpreter runs interpreter-only, with Truffle's warning.
+<code>mvn verify -Pcompile-immediately</code> compiles every function on its first call, and
+<code>-Pinterpreter-only</code> disables compilation. Both are test modes.</p>
+
+<h2>Polyglot</h2>
+<p>OCaml values implement Truffle's <code>InteropLibrary</code>, and values registered with
+<code>Callback.register</code> appear as polyglot bindings.</p>

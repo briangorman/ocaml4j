@@ -1,0 +1,16 @@
+#!/usr/bin/env bash
+# ocaml4j, the self-hosted build tool, from this checkout: runs the newest
+# ocaml4j.byte (self-built if present, else the stage-0 build) on bin/ocamlj.
+root="$(cd "$(dirname "$0")/.." && pwd)"
+# OCAML4J_PROGRAM: another program linked with the tool's libraries (its tests)
+tool="${OCAML4J_PROGRAM:-$root/ocaml4j/_build/app.byte}"
+[[ -f "$tool" ]] || tool="$root/ocaml4j/_bootstrap/ocaml4j.byte"
+[[ -f "$tool" ]] || { echo "ocaml4j: not built; run ocaml4j/bootstrap.sh" >&2; exit 1; }
+export OCAMLJ_HEAP="${OCAMLJ_HEAP:-2g}"
+# the Java libraries the tool calls (ocaml4j/pom.xml): Maven Resolver, Commons Compress, xz
+lib="$root/ocaml4j/target/lib"
+[[ -d "$lib" ]] || { echo "ocaml4j: $lib is missing; run mvn -o package -pl ocaml4j" >&2; exit 1; }
+cp=$(printf '%s:' "$root/ocaml4j/target/ocaml4j-support-$(<"$root/core/target/classes/META-INF/ocaml4j/version").jar" "$lib"/*.jar); cp="${cp%:}"
+# its opam dependencies' C primitives are Java stubs (ocaml4j/stubs): no native libraries
+export OCAMLJ_JAVA_OPTS="${OCAMLJ_JAVA_OPTS:-} -Docaml4j.home=$root -Docamlj.cLibs=java"
+exec "$root/bin/ocamlj" --cp "$cp" "$tool" "$@"

@@ -1,0 +1,31 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- Example: an ocamlj project (ocamlj.toml) built by Maven through ocaml4j-maven-plugin, for
+     teams whose build is Maven. `mvn verify -Docamlj.home=/path/to/ocaml4j` compiles the OCaml
+     code, runs its tests and writes the uberjar, as `ocamlj build`, `ocamlj test` and
+     `ocamlj uberjar` would. -->
+<project xmlns="http://maven.apache.org/POM/4.0.0">
+  <modelVersion>4.0.0</modelVersion>
+  <groupId>org.ocaml4j.examples</groupId>
+  <artifactId>maven-build</artifactId>
+  <version>0.1.0</version>
+  <packaging>pom</packaging>
+
+  <build>
+    <plugins>
+      <plugin>
+        <groupId>org.ocaml4j</groupId>
+        <artifactId>ocaml4j-maven-plugin</artifactId>
+        <version>0.1.0-SNAPSHOT</version>
+        <executions>
+          <execution>
+            <goals>
+              <goal>build</goal>
+              <goal>test</goal>
+              <goal>uberjar</goal>
+            </goals>
+          </execution>
+        </executions>
+      </plugin>
+    </plugins>
+  </build>
+</project>

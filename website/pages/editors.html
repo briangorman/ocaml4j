@@ -1,0 +1,38 @@
+<!-- title: Editor support -->
+<p class="lead"><code>ocamlj lsp</code> is a language server for any LSP editor. It combines
+ocaml-lsp with Java: completion of packages, classes and methods, with Javadoc, and bindings
+generated as you type.</p>
+
+<h2>What it does</h2>
+<ul>
+  <li><strong>Everything ocaml-lsp does</strong>: types on hover, errors, go to definition,
+  completion. ocaml-lsp is installed into the project's switch on first use.</li>
+  <li><strong>Java packages and classes.</strong> Completing <code>Java.Util.Concurrent.</code>
+  offers the class path's packages and classes, with their Javadoc.</li>
+  <li><strong>Bindings on demand.</strong> Once a class is mentioned, its bindings are generated
+  from the unsaved text. Its members then complete and type-check without a build.</li>
+  <li><strong>Methods.</strong> <code>obj#!</code> completes the methods of <code>obj</code>'s
+  class, taken from its type.</li>
+  <li><strong>The project's own Java classes</strong> in <code>java/</code> are included once
+  they are compiled.</li>
+</ul>
+
+<h2>Setup</h2>
+<p>Start <code>ocamlj lsp</code> in the project directory, the one that holds
+<code>ocamlj.toml</code>.</p>
+<h3>Emacs (eglot)</h3>
+<pre><code>(add-to-list 'eglot-server-programs '((tuareg-mode caml-mode) . ("ocamlj" "lsp")))</code></pre>
+<h3>Neovim</h3>
+<pre><code>vim.lsp.start({ name = "ocamlj", cmd = { "ocamlj", "lsp" },
+                root_dir = vim.fs.root(0, "ocamlj.toml") })</code></pre>
+<h3>VS Code and others</h3>
+<p>Any client that can start a language server with a custom command works. Configure
+<code>ocamlj lsp</code> as the server for OCaml files.</p>
+
+<h2>Without the language server</h2>
+<p>The generated bindings are an ordinary dune library in <code>ocamlj-gen/</code>, so plain
+merlin and ocaml-lsp already see them after <code>ocamlj deps</code>. The language server adds
+the Java-aware completion and on-demand generation.</p>
+
+<h2>Testing</h2>
+<p><code>tests/lsp/run.py</code> plays a scripted editor session against the server.</p>

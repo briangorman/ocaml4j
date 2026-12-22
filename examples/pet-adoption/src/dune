@@ -1,0 +1,5 @@
+(executable
+ (name main)
+ (modes byte)
+ (libraries petsite petcore jbind)
+ (link_flags (:include %{project_root}/ocamlj-gen/link_flags.sexp)))

@@ -1,0 +1,49 @@
+ocaml4j
+Copyright (c) 2026 the ocaml4j contributors.
+Licensed under the GNU LGPL version 2.1 with a linking exception; see LICENSE.
+
+This product contains code translated from the OCaml 5.5.2 runtime
+(https://github.com/ocaml/ocaml, "the OCaml Core System"),
+Copyright Institut National de Recherche en Informatique et en Automatique (INRIA),
+distributed under the GNU LGPL version 2.1 with the OCaml linking exception.
+The translated parts are:
+
+  core/src/main/java/org/ocaml4j/core/Intern.java              runtime/intern.c
+  core/src/main/java/org/ocaml4j/core/Printexc.java            runtime/printexc.c
+  core/src/main/java/org/ocaml4j/core/prims/ComparePrims.java  runtime/compare.c
+  core/src/main/java/org/ocaml4j/core/prims/HashPrims.java     runtime/hash.c
+  core/src/main/java/org/ocaml4j/core/prims/IntPrims.java      runtime/ints.c (parsing)
+  core/src/main/java/org/ocaml4j/core/Io.java                  runtime/io.c (scan_line)
+  core/src/main/java/org/ocaml4j/core/Opcodes.java             runtime/caml/instruct.h
+  runtime/src/main/java/org/ocaml4j/runtime/FunctionRootNode.java
+                                                                runtime/interp.c (instruction semantics)
+  core/src/main/resources/org/ocaml4j/core/standard-primitives.txt
+                                                                primitive names of the OCaml 5.5.2 runtime
+
+toolchain/bootstrap/ocaml-5.5.2/ holds files generated from the OCaml 5.5.2 sources, under the
+same license (LGPL 2.1 with the OCaml linking exception): config/, the output of OCaml's
+configure for a bytecode-only build, and ocamlyacc.wasm, OCaml's ocamlyacc (yacc/*.c, based on
+public-domain code from Berkeley Yacc) compiled to WebAssembly together with
+toolchain/bootstrap/ocamlyacc/wasi_main.c. ocamlyacc.wasm also contains wasi-libc
+(https://github.com/WebAssembly/wasi-libc; MIT, Apache License 2.0 with LLVM exception, and
+CC0 parts). Both are produced by toolchain/bootstrap/capture-config.sh from the OCaml 5.5.2
+release tarball (https://github.com/ocaml/ocaml/releases), the corresponding source.
+
+It also uses GraalVM Truffle and the GraalVM polyglot API (Universal
+Permissive License 1.0), which are dependencies, not part of this distribution.
+
+backend/bench/renaissance contains code from, and ports of, the Renaissance benchmark suite
+v0.16.2 (https://github.com/renaissance-benchmarks/renaissance), Copyright 2019, Charles
+University in Prague, Johannes Kepler University Linz, Università della Svizzera italiana,
+Universidad Privada Boliviana: the mnemonics and scala-kmeans workloads under the MIT License
+(backend/bench/renaissance/LICENSE.MIT), the fj-kmeans workload (JavaKMeans.java) under the
+Apache License 2.0 (backend/bench/renaissance/LICENSE.APACHE2). Each file names its origin.
+
+backend/bench/awfy contains ports of the Are We Fast Yet? benchmarks
+(https://github.com/smarr/are-we-fast-yet), Copyright (c) 2001-2016 Stefan Marr and the
+authors of the SOM class library, under the MIT License; the Json benchmark also Copyright (c)
+2013, 2015 EclipseSource, MIT License; Richards and DeltaBlue derived from Mario Wolczko's
+versions, under his terms; NBody and Mandelbrot from the Computer Language Benchmarks Game
+(Mandelbrot Copyright (C) 2004-2013 Brent Fulgham), revised BSD license; Havlak Copyright 2011
+Google Inc., Apache License 2.0. The texts are in backend/bench/awfy/LICENSE and
+LICENSE.APACHE2; each file names its origin.

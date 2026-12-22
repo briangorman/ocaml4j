@@ -1,0 +1,165 @@
+<!-- title: Calling Java from OCaml -->
+<p class="lead">Every Java class is an OCaml module, generated from its class file. Calls are
+type-checked by the OCaml compiler. Generic type parameters, subtyping, nullability and
+overloads all show up in the types.</p>
+
+<h2>Bindings</h2>
+<p>Java classes are modules named after their package: <code>java.sql.ResultSet</code> is
+<code>Java.Sql.ResultSet</code>. <code>ocamlj</code> generates a module for every class your
+sources mention, plus the classes listed under <code>[bindgen] classes</code> or
+<code>packages</code>. Add <code>jbind</code> to dune's <code>libraries</code> to use them.</p>
+<pre><code><span class="k">module</span> Producer = Org.Apache.Kafka.Clients.Producer
+
+<span class="k">let</span> record = Producer.ProducerRecord.create topic key value
+<span class="k">let</span> n = Java.Lang.Integer.max_value                  <span class="c">(* static final constants become values *)</span>
+<span class="k">let</span> hex = Java.Lang.Integer.toHexString 255</code></pre>
+
+<h3>Types</h3>
+<ul>
+  <li><strong>Classes</strong> are types over a contravariant phantom, <code>-'a Jvm.typed</code>.
+  A class's type lists its own tag and all its supertypes' tags as a polymorphic variant, so a
+  <code>FullHttpRequest.t</code> can be passed wherever a <code>HttpMessage.t</code> is
+  expected.</li>
+  <li><strong>Generics</strong> carry their type arguments: <code>(string, int) Map.t</code>,
+  <code>Row.t Dataset.t</code>.</li>
+  <li><strong>Values:</strong> <code>boolean</code> → <code>bool</code>;
+  <code>byte</code>/<code>short</code>/<code>int</code>/<code>char</code> → <code>int</code>
+  (range-checked on the way in); <code>long</code> → <code>int64</code>;
+  <code>float</code>/<code>double</code> → <code>float</code>; <code>String</code> →
+  <code>string</code>.</li>
+  <li><strong>Null.</strong> A result that may be null becomes an <code>option</code> when the
+  method is annotated <code>@Nullable</code> or listed under <code>[bindgen] nullable</code>.
+  The same goes for the arguments a listed callback receives. For example, Kafka's
+  <code>Callback.onCompletion</code> gets its exception as <code>None</code> on success.</li>
+  <li><strong>Arrays and varargs.</strong> Varargs and <code>String[]</code> parameters are
+  OCaml lists. Other object arrays are <code>'e Jvm.Array.t</code>.</li>
+</ul>
+
+<h3>Names</h3>
+<ul>
+  <li>Java names are kept, in camelCase. All-caps constants are lowercased:
+  <code>Integer.MAX_VALUE</code> → <code>Integer.max_value</code>.</li>
+  <li>Overloads get a suffix from their parameter types: <code>getInt_int</code>,
+  <code>append_String</code>. With the <code>#!</code> syntax (below) you rarely write
+  them.</li>
+  <li>Constructors are <code>create</code>, with suffixes when overloaded.</li>
+  <li>A lower-case class name is capitalised: Spark's <code>functions</code> is
+  <code>Org.Apache.Spark.Sql.Functions</code>. A class named like a package shares its module:
+  <code>Java.Awt.Image.t</code> and <code>Java.Awt.Image.BufferedImage</code>.</li>
+</ul>
+<div class="callout warn"><strong>Avoid <code>open Java.Util</code></strong><p>It shadows
+<code>Stdlib.List</code>, and <code>open Java.Lang</code> shadows <code>String</code>. Use module
+aliases instead: <code>module JList = Java.Util.List</code>.</p></div>
+
+<h2>The method-call syntax</h2>
+<p>New projects include a ppx, in the style of js_of_ocaml, for calls that read like Java:</p>
+<table>
+<tr><th>Syntax</th><th>Meaning</th></tr>
+<tr><td><code>obj#!meth args</code></td><td>Call an instance method</td></tr>
+<tr><td><code>obj#!.field</code></td><td>Read a field</td></tr>
+<tr><td><code>[%jvm M.f args]</code></td><td>Call a static method, or a constructor (<code>create</code>), choosing the overload</td></tr>
+<tr><td><code>obj#!Map.size ()</code></td><td>Name the receiver's class explicitly</td></tr>
+</table>
+<p>The ppx finds the receiver's class from an annotation, a constructor or an earlier call. It
+picks the overload from the arguments' types and leaves the type checking to the compiler. When
+it cannot tell, it says what to annotate. Generated functions can also be called directly, for
+example <code>Java.Sql.ResultSet.getInt_int rs 1</code>.</p>
+
+<h2>Helpers in every class module</h2>
+<p>These keep code typed where Java takes or returns <code>Object</code>, arrays or
+collections:</p>
+<table>
+<tr><th>Helper</th><th>Does</th></tr>
+<tr><td><code>Node.upcast n</code></td><td>Any subtype as the class. <code>:&gt;</code> also works, but needs <code>n</code>'s exact type.</td></tr>
+<tr><td><code>Row.downcast o</code>, <code>Row.is_instance o</code></td><td>A checked cast, and an <code>instanceof</code> test</td></tr>
+<tr><td><code>StructField.array_of_list l</code></td><td>A Java array of the class, from an OCaml list</td></tr>
+<tr><td><code>Java.Util.List.to_list l</code></td><td>The elements of any <code>Iterable</code>, typed by its type argument</td></tr>
+<tr><td><code>Java.Lang.String.of_string</code>/<code>to_string</code>, <code>Long.of_int</code>/<code>to_int</code>, also <code>Integer</code>, <code>Double</code>, <code>Boolean</code></td><td>Box OCaml values as Java objects and back, for <code>Object</code> and generic parameters</td></tr>
+<tr><td><code>Jvm.null_typed</code></td><td>A null for an object parameter that accepts it</td></tr>
+<tr><td><code>Jvm.Array.ints n</code> (<code>longs</code>, <code>doubles</code>, <code>booleans</code>)</td><td>A new primitive array</td></tr>
+<tr><td><code>Jvm.same a b</code></td><td>Java reference equality. OCaml's <code>==</code> compares wrappers.</td></tr>
+</table>
+
+<h2>Implementing interfaces and passing functions</h2>
+<p>A functional interface's module has <code>of_fun</code>. An OCaml function can also be passed
+directly where a method expects one, and the ppx adapts it:</p>
+<pre><code><span class="c">(* Kafka's completion callback: an OCaml closure, run on the producer's I/O thread *)</span>
+ignore (producer#!send record (<span class="k">fun</span> _metadata error -&gt;
+  <span class="k">match</span> error <span class="k">with</span> None -&gt; Atomic.incr acked | Some _ -&gt; Atomic.incr errors))
+
+<span class="k">let</span> f = Java.Util.Function.Function.of_fun (<span class="k">fun</span> x -&gt; ...)</code></pre>
+<p>Any interface's module has <code>implement ~method1 ~method2 ()</code>, which makes an
+instance whose methods are OCaml functions.</p>
+
+<h2>Subclassing Java classes</h2>
+<p>Non-final classes get <code>extend</code>, one per constructor (<code>extend_Class</code> and
+so on). It takes the methods to override as labelled OCaml functions. The subclass is generated
+at run time with the JDK's Class-File API. Overridden methods call OCaml, and the rest are
+inherited. Here is a Netty handler:</p>
+<pre><code><span class="k">let</span> handler () =
+  Channel.SimpleChannelInboundHandler.extend_Class
+    ([%jvm Java.Lang.Class.forName "io.netty.handler.codec.http.FullHttpRequest"])
+    ~channelRead0:(<span class="k">fun</span> _self ctx (req : Io.Netty.Handler.Codec.Http.FullHttpRequest.t) -&gt;
+      <span class="k">let</span> uri = req#!uri () <span class="k">in</span>
+      respond ctx req (route uri))
+    ~exceptionCaught:(<span class="k">fun</span> _self ctx _exn -&gt; ignore (ctx#!close ()))</code></pre>
+
+<h2>Threads</h2>
+<p>Any Java thread can call into OCaml: Netty event loops, Kafka client threads, Spark task
+threads, the JavaFX application thread. A Java thread is attached to domain 0 for its lifetime.
+It gets its own domain-local storage and its own <code>Thread</code> identity, just as
+<code>caml_c_thread_register</code> does in C.</p>
+<p>As in OCaml 5, a domain's systhreads take turns under a master lock. That lock becomes active
+only when the domain creates its first <code>Thread</code>. Until then, Java threads calling
+OCaml run in parallel. Spark's UDFs, for example, scale across cores.
+<code>-Docamlj.masterLock=false</code> keeps the lock off for programs that create threads but
+share no mutable state across them.</p>
+
+<h2>Exceptions</h2>
+<table>
+<tr><th>Direction</th><th>Behaviour</th></tr>
+<tr><td>Java → OCaml</td><td>A Java exception arrives as <code>Jvm.Java_exception</code>. A Throwable class's module has <code>of_exn</code> to match it with its type.</td></tr>
+<tr><td>OCaml → Java</td><td>An OCaml exception becomes a Java exception whose message is <code>Printexc.to_string</code> and whose stack trace shows OCaml source locations</td></tr>
+<tr><td>Round trip</td><td>A Java exception that passes through OCaml back to Java is re-thrown as the original exception</td></tr>
+</table>
+<pre><code><span class="c">(* Kafka: creating a topic that exists fails with an ExecutionException caused by TopicExistsException *)</span>
+<span class="k">let</span> ensure_topic name partitions =
+  <span class="k">try</span> create_topic name partitions <span class="k">with</span>
+  | e -&gt;
+    <span class="k">match</span> Java.Util.Concurrent.ExecutionException.of_exn e <span class="k">with</span>
+    | Some x <span class="k">when</span> TopicExistsException.is_instance (Java.Lang.Throwable.getCause x) -&gt; ()
+    | _ -&gt; raise e</code></pre>
+<p><code>Jvm.with_resource</code> is Java's try-with-resources for any
+<code>AutoCloseable</code>.</p>
+
+<h2>Strings</h2>
+<p>OCaml strings are bytes, and Java strings are UTF-16. Converting <code>string</code> ↔
+<code>String</code> decodes and encodes UTF-8, and invalid UTF-8 becomes U+FFFD. Typed bindings
+convert only at the boundary. <code>Jvm.of_bytes</code>/<code>to_bytes</code> give exact
+byte-level control.</p>
+
+<h2>Futures and effects</h2>
+<p><code>Jvm.await</code> waits for a Java future. Inside an effect-based scheduler it suspends
+only the current fiber, through the <code>Jvm.Await</code> effect. Anywhere else it blocks the
+thread, which is cheap on a virtual thread. The recommended style for servers is plain direct
+style on virtual threads: blocking JDBC, Kafka and HTTP calls, with no effects library.</p>
+
+<h2>The project's own Java classes</h2>
+<p>Classes in the project's <code>java/</code> directory get bindings like the Maven jars'
+classes. A class that Spark needs to serialize, for example, can be written in Java and called
+from OCaml with full types. See <a href="projects.html#java-classes-in-the-project">Projects</a>.</p>
+
+<h2>Untyped interop</h2>
+<p>The <code>Jvm</code> module underneath has dynamic calls (<code>Jvm.call</code>,
+<code>call_static</code>, <code>new_</code>, <code>get_field</code>), conversions
+(<code>of_string</code>, <code>to_int</code> and so on) and <code>implement</code>/<code>extend</code>
+by method name. Overloads are chosen at run time from the arguments. It is useful for quick
+scripts. See <a href="single-programs.html#bytecode-on-the-interpreter">Single programs</a>.</p>
+
+<h2>How calls are compiled</h2>
+<p>A binding is an <code>external</code> whose primitive name encodes the member:</p>
+<pre><code><span class="k">external</span> toHexString : int -&gt; string =
+  "jvm:invokestatic:java/lang/Integer.toHexString(I)Ljava/lang/String;"</code></pre>
+<p>The compiler emits a single <code>invokestatic</code> for it, with the int and string
+conversions inline. The interpreter binds the member once per call site, with no overload
+resolution at run time.</p>

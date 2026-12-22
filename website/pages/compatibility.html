@@ -1,0 +1,80 @@
+<!-- title: Compatibility and testing -->
+<p class="lead"><code>ocamlrun</code> is the reference: for the same program, ocaml4j must
+print the same output and exit with the same status. Testing is organised in layers, from single
+programs up to full applications.</p>
+
+<h2>Summary</h2>
+<table>
+<tr><th>Suite</th><th>Result</th></tr>
+<tr><td>OCaml 5.5.2's own test suite, on the interpreter</td><td class="num">416 of 444 run tests pass (93.7%). Excluding <code>statmemprof</code>: 416 of 427 (97.4%)</td></tr>
+<tr><td>opam packages, smoke programs, interpreter</td><td class="num">32 of 32 match ocamlrun</td></tr>
+<tr><td>opam packages, smoke programs, compiled</td><td class="num">29 of 32 match ocamlrun</td></tr>
+<tr><td>Self-hosting</td><td>the OCaml toolchain and ocamljc each reach a fixpoint on the JVM</td></tr>
+</table>
+
+<h2>Test layers</h2>
+<table>
+<tr><th>Layer</th><th>What</th><th>Run with</th></tr>
+<tr><td>1. Differential tests</td><td>Every <code>tests/ocaml</code> program is compiled once and run under <code>ocamlrun</code> and ocaml4j. stdout, stderr and the exit code are compared.</td><td><code>tests/run-diff.sh</code>, <code>backend/difftest.sh</code></td></tr>
+<tr><td>2. OCaml's test suite</td><td><code>ocaml/testsuite</code> at tag 5.5.2, with tests that don't apply excluded</td><td><code>mvn verify -Ptestsuite</code>, <code>-Ptestsuite-jvm</code></td></tr>
+<tr><td>3. opam packages</td><td>Smoke programs for popular packages, and the packages' own test suites</td><td><code>tests/compat/run.sh</code>, <code>suites.sh</code></td></tr>
+<tr><td>4. End to end</td><td>The example applications, including against PostgreSQL and Kafka, and uberjars in a clean JRE container</td><td><code>examples/run.sh --services</code></td></tr>
+<tr><td>5. Embedding and interop</td><td>Java calling OCaml from many threads, exception round trips, string conversion, isolation</td><td><code>mvn verify</code></td></tr>
+<tr><td>6. Self-hosting</td><td>The toolchain and ocamljc rebuild themselves with identical output</td><td><code>bootstrap.sh --fixpoint</code>, <code>selfhost.sh --fixpoint</code></td></tr>
+</table>
+
+<h2>OCaml's test suite</h2>
+<p>Of the suite's 1,512 tests, 820 do not apply. They test the compiler, the type checker, the
+toplevel or other tools; or they compile only, run native code only, or need another
+configuration. ocaml4j runs the stock compiler's bytecode, so these say nothing about it. Of
+the 692 that apply, 248 are skipped because the runner cannot build them, and 444 run.</p>
+<p>The 28 failures are:</p>
+<ul>
+  <li>17 <code>statmemprof</code> tests. <code>Gc.Memprof</code> needs sampled allocations,
+  which the JVM does not expose.</li>
+  <li>11 known differences, tracked in <code>tests/testsuite/BASELINE.md</code>.</li>
+</ul>
+
+<h2>opam packages</h2>
+<p>Each package has a smoke program, built with ocamlfind and run under <code>ocamlrun</code>,
+the interpreter, and as compiled code. Packages with C stubs run their own stubs through the
+<a href="c-libraries.html">C API bridge</a>. The packages include alcotest, angstrom, base,
+camlzip, cmdliner, cohttp, containers, core, ctypes, domainslib, eio, lwt_unix, pcre2, ppxlib,
+re, sqlite3, tls, yojson and zarith, 32 in all. Three fail in compiled mode (alcotest, cohttp, tls). The full table is
+<code>tests/compat/COMPATIBILITY.md</code>, and the packages' own suites are in
+<code>tests/compat/SUITES.md</code>.</p>
+
+<h2 id="known-gaps">Known gaps</h2>
+<ul>
+  <li><code>Unix.fork</code>, general POSIX signal handling and terminal control. Handlers can be
+  installed for SIGINT, SIGTERM, SIGHUP, SIGUSR1, SIGUSR2 and SIGPIPE.</li>
+  <li><code>Gc.finalise</code> and <code>Gc.create_alarm</code> are accepted but never run.
+  <code>Gc.finalise_last</code> works.</li>
+  <li><code>Gc.Memprof</code> (statmemprof) is not supported.</li>
+  <li>About 15 functions of OCaml's public C API are missing from the C API bridge
+  (<code>capi/MISSING-API.md</code>).</li>
+</ul>
+
+<h2 id="behaviour-that-differs">Behaviour that differs by design</h2>
+<ul>
+  <li>GC statistics and <code>Obj.reachable_words</code> are approximate.</li>
+  <li>Nothing exposes memory addresses.</li>
+  <li>The pacing of major collections, and anything about the minor heap.</li>
+  <li>Ephemerons reachable only from their own data stay alive (the JVM has no ephemerons).</li>
+  <li>An effect performed across a Java frame raises <code>Effect.Unhandled</code>, as native
+  OCaml does across C frames.</li>
+  <li>OCaml's <code>==</code> on two wrappers of the same Java object is false. Use
+  <code>Jvm.same</code>.</li>
+</ul>
+
+<h2>Platforms</h2>
+<table>
+<tr><th>Platform</th><th>Status</th></tr>
+<tr><td>Linux x86-64</td><td>Primary development and test platform</td></tr>
+<tr><td>Linux AArch64</td><td>A smoke suite under QEMU user-mode, with a cross-built C API bridge (<code>tests/qemu/run.sh</code>)</td></tr>
+<tr><td>macOS AArch64</td><td>In the CI matrix</td></tr>
+<tr><td>Windows</td><td>Not a target</td></tr>
+<tr><td>32-bit</td><td>Not a target (JDK 25 has no 32-bit Linux build)</td></tr>
+</table>
+<p>JDK 25 is the baseline, because the runtime uses <code>java.lang.foreign</code>, the
+Class-File API and JDK continuations.</p>

@@ -1,0 +1,103 @@
+--- scanf.ml
++++ scanf.ml
+@@ -141,6 +141,10 @@
+     | From_string
+ 
+ 
++  type source =
++    | String_source of string * int
++    | Callback_source of (unit -> char)
++
+   type in_channel = {
+     mutable ic_eof : bool;
+     mutable ic_current_char : char;
+@@ -148,7 +152,7 @@
+     mutable ic_char_count : int;
+     mutable ic_line_count : int;
+     mutable ic_token_count : int;
+-    ic_get_next_char : unit -> char;
++    ic_source : source;
+     ic_token_buffer : Buffer.t;
+     ic_input_name : in_channel_name;
+   }
+@@ -161,20 +165,29 @@
+   (* Reads a new character from input buffer.
+      Next_char never fails, even in case of end of input:
+      it then simply sets the end of file condition. *)
++  let accept_char ib c =
++    ib.ic_current_char <- c;
++    ib.ic_current_char_is_valid <- true;
++    ib.ic_char_count <- succ ib.ic_char_count;
++    if c = '\n' then ib.ic_line_count <- succ ib.ic_line_count;
++    c
++
++  let mark_eof ib =
++    ib.ic_current_char <- null_char;
++    ib.ic_current_char_is_valid <- false;
++    ib.ic_eof <- true;
++    null_char
++
+   let next_char ib =
+-    try
+-      let c = ib.ic_get_next_char () in
+-      ib.ic_current_char <- c;
+-      ib.ic_current_char_is_valid <- true;
+-      ib.ic_char_count <- succ ib.ic_char_count;
+-      if c = '\n' then ib.ic_line_count <- succ ib.ic_line_count;
+-      c with
+-    | End_of_file ->
+-      let c = null_char in
+-      ib.ic_current_char <- c;
+-      ib.ic_current_char_is_valid <- false;
+-      ib.ic_eof <- true;
+-      c
++    match ib.ic_source with
++    | String_source (s, len) ->
++      let i = ib.ic_char_count in
++      if i < len then accept_char ib (String.unsafe_get s i)
++      else mark_eof ib
++    | Callback_source next ->
++      match next () with
++      | c -> accept_char ib c
++      | exception End_of_file -> mark_eof ib
+ 
+ 
+   let peek_char ib =
+@@ -247,28 +260,27 @@
+ 
+   let default_token_buffer_size = 1024
+ 
+-  let create iname next = {
++  let create_buffer iname source token_capacity = {
+     ic_eof = false;
+     ic_current_char = null_char;
+     ic_current_char_is_valid = false;
+     ic_char_count = 0;
+     ic_line_count = 0;
+     ic_token_count = 0;
+-    ic_get_next_char = next;
+-    ic_token_buffer = Buffer.create default_token_buffer_size;
++    ic_source = source;
++    ic_token_buffer = Buffer.create token_capacity;
+     ic_input_name = iname;
+   }
+ 
+ 
++  let create iname next =
++    create_buffer iname (Callback_source next) default_token_buffer_size
++
+   let from_string s =
+-    let i = ref 0 in
+     let len = String.length s in
+-    let next () =
+-      if !i >= len then raise End_of_file else
+-      let c = s.[!i] in
+-      incr i;
+-      c in
+-    create From_string next
++    (* Avoid allocating more token storage than the input needs. *)
++    create_buffer From_string (String_source (s, len))
++      (min len default_token_buffer_size)
+ 
+ 
+   let from_function = create From_function

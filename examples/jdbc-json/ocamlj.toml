@@ -1,0 +1,17 @@
+# Flagship example: JDBC from OCaml, results as JSON with yojson.
+# Uses an in-memory H2 database by default; set DB_URL (and DB_USER/DB_PASSWORD)
+# to use PostgreSQL instead, e.g. DB_URL=jdbc:postgresql://localhost:5432/postgres
+[project]
+name    = "org.ocaml4j.examples/jdbc-json"
+version = "0.1.0"
+main    = "src/main"
+
+[maven]
+"com.h2database:h2"     = "2.3.232"
+"org.postgresql:postgresql" = "42.7.4"
+
+[opam]
+yojson = "*"
+
+[build]
+opam-switch = "ocamlj-compat"   # the switch used by the compatibility tests; default is ocamlj-5.5.2

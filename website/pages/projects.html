@@ -1,0 +1,158 @@
+<!-- title: Projects: the ocamlj tool -->
+<p class="lead"><code>ocamlj</code> is the project tool, modelled on Leiningen. A project has one
+file, <code>ocamlj.toml</code>, listing its Maven and opam dependencies. <code>ocamlj</code>
+resolves them, generates typed Java bindings, runs Dune, compiles the program to JVM classes, and
+runs, tests or packages it.</p>
+
+<h2>A project</h2>
+<pre><code>myapp/
+  ocamlj.toml        <span class="c"># the project file</span>
+  ocamlj.lock        <span class="c"># exact versions and checksums, written by ocamlj deps</span>
+  dune-project
+  src/dune, src/main.ml
+  test/dune, test/test_main.ml
+  java/              <span class="c"># optional: Java classes of the project itself</span>
+  stubs/             <span class="c"># optional: Java implementations of C primitives (c-libs = "java")</span>
+  ocamlj-gen/        <span class="c"># generated, git-ignored: Jvm library, bindings, ppx, link flags</span>
+  target/            <span class="c"># build output and jars</span></code></pre>
+
+<pre><code>[project]
+name    = "com.example/myapp"     <span class="c"># Maven group/artifact</span>
+version = "0.1.0"
+main    = "src/main"              <span class="c"># the dune executable (src/main.bc)</span>
+
+[maven]
+"com.h2database:h2"         = "2.3.232"
+"org.postgresql:postgresql" = "42.7.4"
+
+[opam]
+yojson = "*"
+
+[bindgen]
+nullable = ["java.sql.ResultSet.getString"]   <span class="c"># results that may be null become options</span>
+
+[run]
+jvm-options = ["-Xmx3g"]</code></pre>
+<p>Every key is listed in the <a href="reference.html#ocamlj-toml">configuration reference</a>.</p>
+
+<h2>Dune stays in charge</h2>
+<p><code>ocamlj</code> does not replace your build. It works alongside your
+<code>dune-project</code>:</p>
+<ul>
+  <li><code>ocamlj deps</code> writes <code>ocamlj-gen/</code>: the <code>Jvm</code> library,
+  the generated bindings (the <code>jbind</code> library), the method-call ppx and
+  <code>link_flags.sexp</code>. All of these are ordinary dune libraries, so merlin and
+  ocaml-lsp see them with no special setup.</li>
+  <li>Your dune files add <code>jvm</code> and <code>jbind</code> to <code>libraries</code>, the
+  ppx to <code>preprocess</code>, and
+  <code>(link_flags (:include %{project_root}/ocamlj-gen/link_flags.sexp))</code>.
+  <code>ocamlj new</code> writes all of this for you.</li>
+  <li>Only bytecode targets are built: the main <code>.bc</code> and the test executables. The
+  bytecode carries the typed trees (<code>.cmt</code>) that the compiler needs.</li>
+</ul>
+
+<h2>How a build works</h2>
+<ol>
+  <li><strong>Maven.</strong> Maven Resolver 2 fetches the jars into <code>~/.m2</code>, with
+  Maven 3's rules: runtime scope, optional dependencies excluded, nearest wins.</li>
+  <li><strong>opam.</strong> Packages are installed into the project's opam switch
+  (<code>ocamlj-5.5.2</code> by default), created once with <code>--no-switch</code>.</li>
+  <li><strong>The project's Java.</strong> Classes in <code>java/</code> and <code>stubs/</code>
+  are compiled against the Maven jars. This is skipped when nothing has changed.</li>
+  <li><strong>Bindings.</strong> bindgen reads the class files of the jars and of the project's
+  own classes, and generates a module for every Java class the sources mention.</li>
+  <li><strong>Dune</strong> builds the bytecode with the project's switch.</li>
+  <li><strong>ocamljc</strong> compiles each unit the program links from its typed tree (the
+  <code>.cmt</code> next to its <code>.cmi</code>) to JVM classes. Results are cached by content
+  in <code>~/.cache/ocamlj/compiled</code>, so a library is compiled once across all your
+  projects. opam packages that were not built by dune install no <code>.cmt</code> files: the
+  first compiled build reinstalls them in the switch with <code>-bin-annot</code>.</li>
+  <li><strong>Run or package.</strong> A compiled program runs on the runtime's core, without
+  the interpreter. Its jars hold no bytecode.</li>
+</ol>
+
+<h2>Backends</h2>
+<table>
+<tr><th>Backend</th><th>What runs</th><th>When to use it</th></tr>
+<tr><td><code>compiled</code> (default)</td><td>JVM classes produced by ocamljc</td><td>Applications: the fastest steady state, and the smallest jars with no interpreter</td></tr>
+<tr><td><code>interpreter</code></td><td>the bytecode, on the Truffle interpreter</td><td>Comparing engines, or units without type information</td></tr>
+</table>
+<p>Choose with <code>[build] backend = "interpreter"</code>, or set
+<code>OCAMLJ_BACKEND=interpreter</code> for one command.</p>
+
+<h2>The lockfile</h2>
+<p><code>ocamlj.lock</code> records:</p>
+<ul>
+  <li>every Maven artifact with full coordinates and SHA-256;</li>
+  <li>every opam package with its version;</li>
+  <li>the C stub libraries (<code>dll*.so</code>) a jar would bundle, with checksums;</li>
+  <li>the OCaml and runtime versions.</li>
+</ul>
+<p>Locked builds resolve exactly these artifacts and verify the checksums. The lock is rewritten
+when <code>[maven]</code> or <code>[opam]</code> no longer match it. <code>ocamlj deps
+--update</code> re-resolves everything. A changed stub library is reported with the command to
+run.</p>
+
+<h2>Commands</h2>
+<table>
+<tr><th>Command</th><th>What it does</th></tr>
+<tr><td><code>ocamlj new NAME</code></td><td>Create a project skeleton</td></tr>
+<tr><td><code>ocamlj deps [--update]</code></td><td>Resolve Maven and opam dependencies, generate bindings, write the lockfile</td></tr>
+<tr><td><code>ocamlj build</code></td><td>Build the bytecode, then the JVM classes</td></tr>
+<tr><td><code>ocamlj run [args]</code></td><td>Build and run the main program</td></tr>
+<tr><td><code>ocamlj test</code></td><td>Build and run every test executable. A non-zero exit is a failure.</td></tr>
+<tr><td><code>ocamlj jar</code></td><td>A thin jar, with its dependencies in <code>target/lib/</code></td></tr>
+<tr><td><code>ocamlj uberjar</code></td><td>A single runnable jar</td></tr>
+<tr><td><code>ocamlj licenses</code></td><td>Licenses of everything a jar would bundle</td></tr>
+<tr><td><code>ocamlj lib</code>, <code>deploy</code></td><td>Package and publish a library for OCaml or Java consumers</td></tr>
+<tr><td><code>ocamlj lsp</code></td><td>A language server for editors</td></tr>
+<tr><td><code>ocamlj repl</code></td><td>The OCaml toplevel, with the project's jars loaded</td></tr>
+<tr><td><code>ocamlj stubs</code></td><td>Java skeletons for C primitives that lack a stub (<code>c-libs = "java"</code>)</td></tr>
+</table>
+<p>Full details are in the <a href="reference.html#commands">command reference</a>. Packaging is
+covered in <a href="packaging.html">Packaging and deployment</a>.</p>
+
+<h2>Java classes in the project</h2>
+<p>Sometimes a Java API needs a real Java class: a serializable function for Spark, say, or an
+annotated class. Put it in <code>java/</code>. <code>ocamlj</code> compiles it against the Maven
+jars, generates bindings for it like any other class, and puts it on the class path of
+<code>run</code>, <code>test</code> and the jars. The
+<a href="examples.html#kafka-spark">Kafka with Spark</a> example uses this for its UDF
+wrapper.</p>
+
+<h2>opam switches</h2>
+<p>Creating a switch compiles OCaml, which takes minutes. So every project shares
+<code>ocamlj-5.5.2</code> by default, instead of a per-project <code>_opam/</code>. The cost is
+that two projects cannot need different versions of one opam package in the same switch. In
+that case, give a project its own switch with <code>[build] opam-switch</code>. ocamlj always
+creates switches with <code>--no-switch</code>, so it never changes your current switch.</p>
+
+<h2>Maven builds</h2>
+<p>After <a href="getting-started.html#build-from-source">building from source</a>,
+install the snapshot plugin in your local Maven repository. From the checkout root, build and run
+the <a href="examples.html#maven-build">Maven example</a>.</p>
+<pre><code>mvn -pl maven-plugin -am -DskipTests install
+mvn -f examples/maven-build/pom.xml -Docamlj.home="$PWD" verify
+java -jar examples/maven-build/target/maven-build-0.1.0-standalone.jar</code></pre>
+<p>The required <code>ocamlj.home</code> property points to the built checkout.
+Maven looks for <code>ocamlj.toml</code> beside the POM by default.
+Use <code>-Docamlj.projectDirectory=/path/to/project</code> for a different directory.</p>
+<h3>Configure the plugin</h3>
+<p>Place this element inside <code>&lt;build&gt;&lt;plugins&gt;</code> in your POM.
+
+The <code>ocaml4j-maven-plugin</code> has the goals <code>build</code>, <code>test</code>,
+<code>jar</code>, <code>uberjar</code> and <code>lib</code>:</p>
+<pre><code>&lt;plugin&gt;
+  &lt;groupId&gt;org.ocaml4j&lt;/groupId&gt;
+  &lt;artifactId&gt;ocaml4j-maven-plugin&lt;/artifactId&gt;
+  &lt;version&gt;0.1.0-SNAPSHOT&lt;/version&gt;
+  &lt;executions&gt;
+    &lt;execution&gt;
+      &lt;goals&gt;&lt;goal&gt;build&lt;/goal&gt;&lt;goal&gt;test&lt;/goal&gt;&lt;goal&gt;uberjar&lt;/goal&gt;&lt;/goals&gt;
+    &lt;/execution&gt;
+  &lt;/executions&gt;
+&lt;/plugin&gt;</code></pre>
+<p>During <code>mvn verify</code>, Maven runs <code>build</code> at compile,
+<code>test</code> at test and <code>uberjar</code> at package. For a thin application jar or
+a library, replace <code>uberjar</code> with <code>jar</code> or <code>lib</code>.
+See <a href="packaging.html">Packaging and deployment</a> for the contents of each jar.</p>

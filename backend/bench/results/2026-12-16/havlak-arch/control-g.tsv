@@ -1,0 +1,11 @@
+camlHavlak.calculate_nesting_level_rec_464	102	3	simple_loop Som.Set.t -> (simple_loop -> unit) -> unit
+camlHavlak.calculate_nesting_level_460	98	2	simple_loop Som.Vector.t -> (simple_loop -> unit) -> unit
+camlHavlak.find_set_482	134	2	union_find_node Som.Vector.t -> (union_find_node -> unit) -> unit
+camlHavlak.init_all_nodes_584	175	2	basic_block option Som.Vector.t -> (basic_block option -> unit) -> unit
+camlHavlak.process_edges_589	182	2	basic_block Som.Vector.t -> (basic_block -> unit) -> unit
+camlHavlak.step_e_process_non_back_preds_602	196	3	int Som.Set.t -> (int -> unit) -> unit
+camlHavlak.set_loop_attributes_613	211	2	union_find_node Som.Vector.t -> (union_find_node -> unit) -> unit
+camlHavlak.step_d_621	219	2	int Som.Vector.t -> (int -> unit) -> unit
+camlHavlak.work_679	256	2	union_find_node Som.Vector.t -> union_find_node option
+camlHavlak.find_loops_628	253	2	union_find_node Som.Vector.t -> (union_find_node -> unit) -> unit
+camlHavlak.fun_1014	204	2	union_find_node Som.Vector.t -> (union_find_node -> bool) -> bool

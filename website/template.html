@@ -1,0 +1,35 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>{{browser_title}}</title>
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<a class="skip" href="#content">Skip to content</a>
+<header class="site-header">
+  <a class="brand" href="index.html"><span class="mark" aria-hidden="true">λ</span> ocaml4j</a>
+  <span class="tagline">OCaml 5.5.2 on the JVM</span>
+  <details class="menu">
+    <summary>Menu</summary>
+    <nav aria-label="Site">{{nav}}</nav>
+  </details>
+</header>
+<div class="layout">
+  <aside class="sidebar"><nav aria-label="Site">{{nav}}</nav></aside>
+  <main id="content">
+    <article>
+      <h1>{{title}}</h1>
+      {{body}}
+    </article>
+    {{pager}}
+  </main>
+  <aside class="toc-column">{{toc}}</aside>
+</div>
+<footer class="site-footer">
+  ocaml4j is licensed under the LGPL 2.1 with the ocaml4j linking exception.
+  OCaml is a trademark of Inria. Java is a trademark of Oracle.
+</footer>
+</body>
+</html>

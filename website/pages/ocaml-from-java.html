@@ -1,0 +1,89 @@
+<!-- title: OCaml from Java -->
+<p class="lead">An OCaml library can be published to Maven and used from Java through a
+generated, typed Java class. OCaml records become Java records, variants become sealed
+interfaces, and functions become <code>java.util.function</code> interfaces.</p>
+
+<h2>A typed facade from a module's signature</h2>
+<p>Add a <code>[library]</code> and a <code>[java]</code> section to the library's
+<code>ocamlj.toml</code>:</p>
+<pre><code>[library]
+name = "shapes"
+path = "src"
+
+[java]
+class  = "org.ocaml4j.examples.Shapes"
+module = "Shapes"</code></pre>
+<p><code>ocamlj lib</code> reads the module's signature from its <code>.cmi</code> and generates
+<code>org.ocaml4j.examples.Shapes</code>. Every value is exported. If any values are marked
+<code>[@@jvm.export]</code>, only those are.</p>
+<pre><code><span class="k">type</span> point = { x : float; y : float }
+<span class="k">type</span> shape =
+  | Circle <span class="k">of</span> point * float
+  | Rect <span class="k">of</span> { corner : point; width : float; height : float }
+  | Polygon <span class="k">of</span> point list
+  | Empty
+<span class="k">type</span> counter                    <span class="c">(* abstract *)</span>
+
+<span class="k">val</span> area : shape -&gt; float
+<span class="k">val</span> make_counter : ?start:int -&gt; unit -&gt; counter
+<span class="k">val</span> tree_map : ('a -&gt; 'b) -&gt; 'a tree -&gt; 'b tree</code></pre>
+<pre><code>Tree&lt;Long&gt; t = Shapes.treeOfList(List.of(5L, 2L, 8L, 1L));
+Tree&lt;String&gt; s = Shapes.treeMap((Long n) -&gt; "#" + n, t);
+Shapes.Counter c = Shapes.makeCounter(Optional.of(10L));
+assertEquals(11, Shapes.next(c));
+OCamlError e = assertThrows(OCamlError.class, () -&gt; Shapes.failWith("boom"));
+assertEquals("Failure", e.exceptionName());</code></pre>
+
+<h3>Type mapping</h3>
+<table>
+<tr><th>OCaml</th><th>Java</th></tr>
+<tr><td><code>int</code></td><td><code>long</code></td></tr>
+<tr><td><code>float</code>, <code>bool</code>, <code>char</code></td><td><code>double</code>, <code>boolean</code>, <code>char</code></td></tr>
+<tr><td><code>string</code></td><td><code>String</code></td></tr>
+<tr><td><code>'a option</code>, optional arguments</td><td><code>Optional&lt;A&gt;</code>, plus an overload without the optional arguments</td></tr>
+<tr><td><code>'a list</code></td><td><code>List&lt;A&gt;</code></td></tr>
+<tr><td>tuples</td><td>generated <code>TupleN</code> records</td></tr>
+<tr><td>records</td><td>Java <code>record</code>s</td></tr>
+<tr><td>variants</td><td>a <code>sealed interface</code> with one record per constructor</td></tr>
+<tr><td>functions</td><td><code>java.util.function</code> interfaces</td></tr>
+<tr><td>abstract types</td><td>opaque handle classes</td></tr>
+<tr><td>type parameters</td><td>Java generics</td></tr>
+<tr><td>exceptions</td><td><code>org.ocaml4j.api.OCamlError</code>, with the exception's name</td></tr>
+</table>
+
+<h2>Exporting chosen functions</h2>
+<p>Instead of a whole module, a library can export individual functions with explicit types:</p>
+<pre><code>[java]
+class = "org.ocaml4j.examples.TextStats"
+
+[java.exports]
+wordCount    = { ocaml = "Textstats.word_count",    type = "string -&gt; int" }
+isPalindrome = { ocaml = "Textstats.is_palindrome", type = "string -&gt; bool" }</code></pre>
+
+<h2>Publishing</h2>
+<pre><code>ocamlj lib                         <span class="c"># target/NAME-VERSION.jar and its POM</span>
+ocamlj deploy                      <span class="c"># install into ~/.m2</span>
+ocamlj deploy --repository URL     <span class="c"># or deploy to a Maven repository</span></code></pre>
+<p>With the compiled backend, the jar carries the program as JVM classes and depends only on
+<code>ocaml4j-core</code>. The jar is loaded in a class loader of its own, so several OCaml
+libraries can share one JVM. Each is a complete program with its own standard library and
+global state, and libraries cannot exchange OCaml values with each other. A Java application
+that needs to share values between several OCaml libraries should link them into one
+artifact.</p>
+<p>Java code calls in from any thread. See <a href="java-interop.html#threads">Threads</a>.</p>
+
+<h2>OCaml libraries for OCaml consumers</h2>
+<p>The same <code>[library]</code> jar works as an OCaml package. It holds the
+<code>.cma</code>, <code>.cmi</code>, <code>.cmti</code> and <code>.mli</code> files, with the
+compiler version and the library's dependencies in its POM. Another ocamlj project lists it
+under <code>[maven]</code>, and <code>ocamlj deps</code> unpacks it as a findlib package, so
+dune sees it like any installed library. Maven acts as an OCaml package registry. A compiler
+version mismatch fails at <code>ocamlj deps</code>, not at run time.</p>
+
+<h2>Examples</h2>
+<ul>
+  <li><a href="examples.html#shapes">shapes and shapes-java</a>: a module's full signature as a
+  Java API, tested with JUnit</li>
+  <li><a href="examples.html#textstats">textstats</a>: a library used by an OCaml project and by
+  a plain Maven project</li>
+</ul>

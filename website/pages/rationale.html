@@ -1,0 +1,19 @@
+<!-- title: Use cases -->
+<p class="lead">An OCaml program can run as a JVM application, provide a library to Java callers, or run directly from OCaml bytecode.</p>
+<h2>Build an application</h2>
+<p>Declare Java and OCaml dependencies in <a href="projects.html">ocamlj.toml</a>.
+The <a href="examples.html">examples</a> use generated Java bindings to query databases with JDBC,
+serve HTTP with Netty and build a desktop calculator with JavaFX.
+<a href="packaging.html">ocamlj uberjar</a> bundles the application and its runtime in a runnable jar.</p>
+<h2>Call OCaml from Java</h2>
+<p>Export an OCaml module signature as a <a href="ocaml-from-java.html">Java class</a>.
+The textstats example packages the implementation as a library and calls it from Java.</p>
+<h2>Run bytecode</h2>
+<p>Use <a href="interpreter.html">the interpreter</a> to run OCaml 5.5.2 bytecode,
+including the interactive toplevel and the <a href="toolchain.html">OCaml compiler tools</a>.</p>
+
+<h2>License</h2>
+<p>ocaml4j uses the GNU LGPL 2.1 with a linking exception. The repository’s <code>LICENSE</code>
+contains the full terms, and <code>NOTICE</code> lists third-party components, including the
+parts of the runtime translated from OCaml’s C runtime. Use <code>ocamlj licenses</code> to
+inspect the dependencies bundled in a jar.</p>

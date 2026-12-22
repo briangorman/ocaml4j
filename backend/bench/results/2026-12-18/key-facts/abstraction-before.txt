@@ -1,0 +1,17 @@
+
+fold on hotspot: ms (range), MB/iteration, ratio to specialized; native ms and ratio
+  local                 55.83 (54.45-57.57)     720.8 MB   4.02x time  260.94x bytes   native   43.35   3.42x
+  other unit            54.83 (54.58-55.03)     720.8 MB   3.95x time  260.96x bytes   native   40.80   3.22x
+  hidden callback       73.86 (71.91-76.56)    1008.7 MB   5.32x time  365.20x bytes   native   43.32   3.42x
+  specialized           13.89 (13.80-14.08)       2.8 MB   1.00x time   1.00x bytes   native   12.68   1.00x
+
+heap on hotspot: ms (range), MB/iteration, ratio to specialized; native ms and ratio
+  functor here          15.78 (15.62-16.12)       8.6 MB   1.43x time   4.02x bytes   native   19.12   1.87x
+  functor elsewhere     15.67 (15.64-15.94)       8.6 MB   1.42x time   4.04x bytes   native   19.06   1.86x
+  Pqueue.MakeMin        27.06 (26.90-27.82)       5.0 MB   2.45x time   2.32x bytes   native   26.00   2.54x
+  specialized           11.06 (10.97-11.56)       2.1 MB   1.00x time   1.00x bytes   native   10.24   1.00x
+
+map on hotspot: ms (range), MB/iteration, ratio to specialized; native ms and ratio
+  user functor          96.88 (96.42-98.06)     154.2 MB   0.96x time   0.66x bytes   native   74.80   1.05x
+  Map.Make              97.64 (96.17-100.97)     154.2 MB   0.97x time   0.66x bytes   native   78.17   1.10x
+  specialized          100.85 (100.76-104.20)     233.0 MB   1.00x time   1.00x bytes   native   71.02   1.00x

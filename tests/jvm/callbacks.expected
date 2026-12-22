@@ -1,0 +1,8 @@
+runnable ran on a Java thread: true
+fig kiwi pear banana
+banana pear kiwi fig
+BANANA,PEAR,KIWI,FIG
+1000 tasks on 16 threads: counter=1000 total=2472525000
+Java saw java.util.concurrent.ExecutionException: org.ocaml4j.core.OCamlException
+message: Failure("raised in OCaml")
+round trip preserved identity: true (from Java)

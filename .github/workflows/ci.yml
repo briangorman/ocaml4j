@@ -1,0 +1,208 @@
+name: CI
+
+permissions:
+  contents: read
+
+# Linux builds, SDK tests and documentation run on every main push and pull request.
+# Scheduled and manual runs also exercise macOS, immediate compilation and both fiber backends.
+on:
+  push:
+    branches: [main]
+  pull_request:
+  schedule:
+    - cron: '0 6 * * 0'
+  workflow_dispatch:
+
+# a newer push to the same branch or pull request cancels the older run
+concurrency:
+  group: ci-${{ github.event_name }}-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  FULL: ${{ github.event_name == 'schedule' || github.event_name == 'workflow_dispatch' }}
+
+jobs:
+  documentation:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - name: Build documentation and check internal links
+        run: python3 website/build.py
+      - uses: actions/upload-artifact@v7
+        with:
+          name: ocaml4j-docs
+          path: website/_site/
+          if-no-files-found: error
+
+  build:
+    # File I/O, Unix, signals and the C API bridge
+    # are platform-specific (core Platform.java), and only these runners exercise the non-x86 ones.
+    strategy:
+      fail-fast: false
+      matrix:
+        os: ${{ fromJSON((github.event_name == 'schedule' || github.event_name == 'workflow_dispatch') && '["ubuntu-latest", "ubuntu-24.04-arm", "macos-15"]' || '["ubuntu-latest", "ubuntu-24.04-arm"]') }}
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 90
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+
+      - name: GraalVM 25
+        uses: graalvm/setup-graalvm@v1
+        with:
+          java-version: '25'
+          distribution: 'graalvm-community'
+          cache: 'maven'
+
+      - name: OCaml 5.5.2
+        uses: ocaml/setup-ocaml@v3
+        with:
+          ocaml-compiler: 5.5.2
+
+      - name: Build and test (differential, interop, JDBC, Netty)
+        run: |
+          export OCAMLJ_OPAM_SWITCH="$(opam switch show)"
+          scripts/capped.sh -m 6G -t 4800 opam exec -- mvn -B verify
+
+      - name: JVM compiler on macOS (symbol mangling, the system's Bash 3.2)
+        if: runner.os == 'macOS'
+        run: |
+          opam install -y dune ocamlfind
+          # the switch keeps no compiler sources; backend/stdlib.sh compiles the stdlib from them
+          opam source ocaml-compiler.5.5.2 --dir "$RUNNER_TEMP/ocaml-src"
+          export OCAML_SOURCES="$RUNNER_TEMP/ocaml-src"
+          (cd backend && opam exec -- dune build ./ocamljc.exe)
+          opam exec -- /bin/bash backend/jstd.sh
+          opam exec -- /bin/bash backend/difftest.sh
+          printf 'let () = print_endline "hello"\n' > "$RUNNER_TEMP/hello.ml"
+          opam exec -- /bin/bash bin/ocamljc "$RUNNER_TEMP/hello.ml" -o "$RUNNER_TEMP/hello"
+          "$RUNNER_TEMP/hello/run" | grep -qx hello
+
+      - name: C libraries on macOS (zarith's C stubs through the C API bridge, both backends, from a jar)
+        if: runner.os == 'macOS'
+        run: |
+          export OCAMLJ_OPAM_SWITCH="$(opam switch show)"
+          opam install -y zarith
+          cd examples/zarith-capi
+          # the lockfile pins the stub library's checksum, which differs with the runner's compiler
+          opam exec -- ../../bin/ocamlj deps --update
+          for backend in compiled interpreter; do
+            OCAMLJ_BACKEND=$backend opam exec -- ../../bin/ocamlj test
+            OCAMLJ_BACKEND=$backend opam exec -- ../../bin/ocamlj uberjar
+            (cd / && java -jar "$GITHUB_WORKSPACE/examples/zarith-capi/target/zarith-capi-0.1.0-standalone.jar") \
+              | tee /dev/stderr | grep -q 'marshal round trip: true'
+          done
+
+      - name: Same tests with every OCaml function compiled on first call
+        if: matrix.os == 'ubuntu-latest' && env.FULL == 'true'
+        run: |
+          export OCAMLJ_OPAM_SWITCH="$(opam switch show)"
+          scripts/capped.sh -m 6G -t 4800 opam exec -- mvn -B verify -Pcompile-immediately
+
+      - name: Upload test reports
+        if: always()
+        uses: actions/upload-artifact@v7
+        with:
+          name: surefire-${{ matrix.os }}
+          path: tests/target/surefire-reports/
+
+  testsuite:
+    # OCaml's own test suite (test layer 2), with both fiber backends.
+    if: github.event_name == 'schedule' || github.event_name == 'workflow_dispatch'
+    strategy:
+      fail-fast: false
+      matrix:
+        fibers: [continuation, unwind]
+    env:
+      OCAMLJ_JAVA_OPTS: -Docamlj.fibers=${{ matrix.fibers }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: graalvm/setup-graalvm@v1
+        with:
+          java-version: '25'
+          distribution: 'graalvm-community'
+          cache: 'maven'
+      - uses: ocaml/setup-ocaml@v3
+        with:
+          ocaml-compiler: 5.5.2
+      - name: Cache the downloaded test suite
+        uses: actions/cache@v6
+        with:
+          path: ~/.cache/ocaml4j
+          key: ocaml-testsuite-5.5.2
+      - name: OCaml test suite
+        run: |
+          export OCAMLJ_OPAM_SWITCH="$(opam switch show)"
+          scripts/capped.sh -m 6G -t 4800 opam exec -- mvn -B verify -Ptestsuite
+      - name: Upload results
+        if: always()
+        uses: actions/upload-artifact@v7
+        with:
+          name: testsuite-results-${{ matrix.fibers }}
+          path: tests/target/testsuite-*.txt
+
+  compiled-sdk:
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: graalvm/setup-graalvm@v1
+        with:
+          java-version: '25'
+          distribution: graalvm-community
+          cache: maven
+      - uses: ocaml/setup-ocaml@v3
+        with:
+          ocaml-compiler: 5.5.2
+      - name: Build the native compiler and JVM standard library
+        run: |
+          eval "$(opam env)"   # the C API bridge builds against the switch's OCaml headers
+          opam install -y dune ocamlfind
+          scripts/capped.sh -m 6G -t 1200 mvn -B -DskipTests package
+          # the stdlib is compiled from OCaml's sources, which the switch does not keep
+          # (rebuilding them on the JVM with `ocamlj toolchain bootstrap` takes most of an hour here)
+          opam source ocaml-compiler.5.5.2 --dir "$RUNNER_TEMP/ocaml-src"
+          echo "OCAML_SOURCES=$RUNNER_TEMP/ocaml-src" >> "$GITHUB_ENV"
+          export OCAML_SOURCES="$RUNNER_TEMP/ocaml-src"
+          (cd backend && ../scripts/capped.sh -m 4G -t 600 opam exec -- dune build)
+          backend/jstd.sh
+      - name: Cache the downloaded test suite
+        uses: actions/cache@v6
+        with:
+          path: ~/.cache/ocaml4j
+          key: ocaml-testsuite-5.5.2
+      - name: Run the upstream OCaml tests through the JVM compiler
+        run: |
+          export OCAMLJ_OPAM_SWITCH="$(opam switch show)"
+          python3 -m unittest discover -s backend/bench -p test_harness.py
+          opam exec -- backend/compiler-test.sh
+          opam exec -- backend/difftest.sh
+          scripts/capped.sh -m 6G -t 3000 opam exec -- mvn -B verify -Ptestsuite-jvm -pl tests -Dtest=OCamlTestsuiteTest -Dtestsuite.checkCoverage=true
+      - name: Upload compiler test reports
+        if: always()
+        uses: actions/upload-artifact@v7
+        with:
+          name: testsuite-results-compiled
+          path: |
+            tests/target/testsuite-jvm-*.txt
+            tests/target/surefire-reports/
+      - name: Package and test an isolated SDK installation
+        run: |
+          export OCAMLJ_OPAM_SWITCH="$(opam switch show)"
+          archive=$(scripts/package-sdk.py --ocaml-source "$OCAML_SOURCES")
+          opam exec -- tests/sdk-smoke.sh "$archive"
+      - uses: actions/upload-artifact@v7
+        with:
+          name: ocaml4j-sdk-linux-x86_64
+          path: target/release/ocaml4j-sdk-*.tar.gz
+          if-no-files-found: error

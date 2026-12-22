@@ -1,0 +1,59 @@
+<!-- title: Single programs -->
+<p class="lead">Small programs need no project. Compile a file with <code>ocamljc</code> to get
+JVM classes, or with <code>ocamlc</code> to get bytecode that runs on the interpreter.</p>
+
+<h2>Compiled to JVM classes</h2>
+<pre><code>ocamljc util.mli util.ml main.ml -o out      <span class="c"># files in link order</span>
+out/run args...</code></pre>
+<p><code>ocamljc</code> takes the usual compiler options and links <code>stdlib</code>,
+<code>unix</code>, <code>str</code>, <code>threads</code> and <code>dynlink</code>. Add
+<code>-g</code> to get backtraces. Plugins work as with <code>ocamlopt</code>:</p>
+<pre><code>ocamljc -shared -I out plugin.ml -o plugin.cmxs   <span class="c"># then Dynlink.loadfile "plugin.cmxs"</span></code></pre>
+<p>For opam packages or Java bindings, use a <a href="projects.html">project</a>. Or build with
+<code>ocamlfind ocamlc -bin-annot</code> and compile the result:</p>
+<pre><code>ocamlj compiled prog.byte args...</code></pre>
+
+<h2>Bytecode on the interpreter</h2>
+<pre><code>ocamlc hello.ml -o hello.byte
+ocamlj hello.byte</code></pre>
+<p>Use bytecode built by <code>ocamlc</code> 5.5.2. See the <a href="compatibility.html">compatibility notes</a> for runtime limitations. To call Java from bytecode, compile
+with <code>ocamlj ocamlc</code>, which is <code>ocamlc</code> with the <code>Jvm</code> library
+and the runtime's primitive list:</p>
+<pre><code>ocamlj ocamlc users.ml -o users.byte
+ocamlj --cp h2-2.3.232.jar users.byte
+./users.byte                          <span class="c"># also works: its #! line points at ocamlj</span></code></pre>
+<p>Without generated bindings, Java is reached through the untyped <code>Jvm</code> module:</p>
+<pre><code><span class="k">let</span> s = Jvm.of_string <span class="k">and</span> i = Jvm.of_int
+
+<span class="k">let</span> () =
+  Jvm.with_resource
+    (Jvm.call_static "java.sql.DriverManager" "getConnection" [| s "jdbc:h2:mem:demo" |])
+    (<span class="k">fun</span> conn -&gt;
+      Jvm.with_resource (Jvm.call conn "createStatement" [||]) (<span class="k">fun</span> st -&gt;
+        ignore (Jvm.call st "execute" [| s "CREATE TABLE t (id INT)" |]);
+        ignore (Jvm.call st "execute" [| s "INSERT INTO t VALUES (42)" |]);
+        Jvm.with_resource (Jvm.call st "executeQuery" [| s "SELECT id FROM t" |]) (<span class="k">fun</span> rs -&gt;
+          <span class="k">while</span> Jvm.to_bool (Jvm.call rs "next" [||]) <span class="k">do</span>
+            Printf.printf "%d\n" (Jvm.to_int (Jvm.call rs "getInt" [| i 1 |]))
+          <span class="k">done</span>)))</code></pre>
+<p>This style picks overloads at run time from the argument types. Projects use the typed
+bindings instead. See <a href="java-interop.html">Calling Java</a>.</p>
+
+<h2>The toplevel</h2>
+<pre><code>ocamlj repl</code></pre>
+<p>This is OCaml's toplevel, running on the interpreter. Inside a project, the Maven jars and
+the <code>Jvm</code> library are loaded.</p>
+
+<h2>Launcher options</h2>
+<table>
+<tr><th>Option or variable</th><th>Effect</th></tr>
+<tr><td><code>--cp JARS</code>, <code>OCAMLJ_CLASSPATH</code></td><td>Jars on the program's class path</td></tr>
+<tr><td><code>--fibers=unwind</code></td><td>Run effects by frame replay instead of JDK continuations (interpreter)</td></tr>
+<tr><td><code>OCAMLJ_HEAP</code></td><td>Maximum heap (default <code>4g</code>)</td></tr>
+<tr><td><code>OCAMLJ_JAVA_OPTS</code></td><td>Extra JVM options</td></tr>
+<tr><td><code>OCAMLJ_JAVA_HOME</code></td><td>The JDK that runs the program</td></tr>
+<tr><td><code>OCAMLJ_CDS=0</code></td><td>Turn off the class-data-sharing archive that speeds up start-up</td></tr>
+<tr><td><code>-Docamlj.masterLock=false</code></td><td>Let a domain's systhreads run in parallel</td></tr>
+</table>
+<p>The launcher runs programs with a 4 GB maximum heap and a 4 GB main-thread stack. It raises
+<code>Stack_overflow</code> after 2M nested OCaml calls, well before the JVM stack is exhausted.</p>

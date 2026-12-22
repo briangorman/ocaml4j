@@ -1,0 +1,114 @@
+#!/usr/bin/env bash
+# ocamljc: compile OCaml to Java classes.
+#
+#   ocamljc [flags] a.mli a.ml b.ml -o DIR    the program's files, in link order
+#   DIR/run [args]                            runs it (java ... Main)
+#   ocamljc -shared -I DIR p.ml -o p.cmxs     a plugin for that program (Dynlink.loadfile "p.cmxs")
+#
+# Flags are ocamlc's (-g, -I DIR, -rectypes, -w ...) and ocamljc's (-O3). The program can use the
+# standard library and unix, str, threads and runtime_events. For opam packages or Java bindings,
+# use the project tool (ocamlj new; [build] backend = "compiled", the default), or build with
+# ocamlfind -bin-annot and run 'ocamlj compiled prog.byte'.
+# ocamljc writes the class files itself; -jvm-emitter java writes Java sources and compiles them with javac.
+# For bytecode for the interpreter, use 'ocamlj ocamlc app.ml -o app.byte'.
+set -euo pipefail
+self="$(readlink -f "${BASH_SOURCE[0]}")"
+root="$(cd "$(dirname "$self")/.." && pwd)"
+exe="$root/backend/_build/default/ocamljc.exe"
+std="$root/backend/_build/jstd"
+# without a native build, ocamljc self-hosted on the JVM (backend/selfhost.sh; the same output)
+if [[ ! -x "$exe" && -x "$root/backend/_build/selfhost/jvm3/ocamljc" ]]; then
+  exe="$root/backend/_build/selfhost/jvm3/ocamljc"
+  std="$root/backend/_build/selfhost/jstd"
+fi
+core="$root/core/target/ocaml4j-core-$(<"$root/core/target/classes/META-INF/ocaml4j/version").jar"
+
+[[ -n "${OCAMLJ_JAVA_HOME:-}" ]] && JAVA_HOME="$OCAMLJ_JAVA_HOME"
+if [[ -z "${JAVA_HOME:-}" && -d "$HOME/.local/opt/graalvm-community-openjdk-25.0.2+10.1" ]]; then
+  JAVA_HOME="$HOME/.local/opt/graalvm-community-openjdk-25.0.2+10.1"
+  # the macOS archive keeps the JDK under Contents/Home
+  [[ ! -d "$JAVA_HOME/Contents/Home" ]] || JAVA_HOME="$JAVA_HOME/Contents/Home"
+fi
+bin="${JAVA_HOME:+$JAVA_HOME/bin/}"
+
+usage() { sed -n '2,13p' "$self" | sed 's/^# \{0,1\}//' >&2; exit 2; }
+out="" args=() mls=() shared="" incs=()
+while [[ $# -gt 0 ]]; do
+  case "$1" in
+    -o) [[ $# -ge 2 ]] || usage; out="$2"; shift 2 ;;
+    -h|-help|--help) usage ;;
+    -shared) shared=1; shift ;;
+    -I) [[ $# -ge 2 ]] || usage; incs+=("$2"); args+=("$1" "$2"); shift 2 ;;
+    *.ml) mls+=("$1"); args+=("$1"); shift ;;
+    *) args+=("$1"); shift ;;
+  esac
+done
+case "$out" in
+  *.cmxs) [[ -n "$shared" ]] || { echo "ocamljc: a .cmxs is a plugin: add -shared" >&2; exit 2; } ;;
+  *.byte|*.bc|*.exe)
+    echo "ocamljc: compiles to Java classes, into a directory; for bytecode use 'ocamlj ocamlc ... -o $out'" >&2
+    exit 2 ;;
+esac
+[[ -n "$out" && ${#mls[@]} -gt 0 ]] || usage
+[[ -x "$exe" ]] || { echo "ocamljc: not built; run $root/backend/selfhost.sh (only a JDK) or (cd $root/backend && dune build)" >&2; exit 3; }
+[[ -f "$core" ]] || { echo "ocamljc: core not built; run 'mvn -DskipTests install -pl core' in $root" >&2; exit 3; }
+if [[ ! -f "$root/SDK_VERSION" && "$exe" == "$root/backend/_build/default/ocamljc.exe" ]]; then
+  std=$(PATH="${bin:+$bin:}$PATH" OCAMLJC="$exe" JSTD="$std" "$root/backend/jstd.sh")
+fi
+[[ -f "$std/classes/.done" ]] || { echo "ocamljc: the compiled stdlib is not built; run $root/backend/jstd.sh" >&2; exit 3; }
+std=$(cd "$std" && pwd -P)
+if [[ -f "$root/SDK_VERSION" ]]; then
+  [[ -s "$root/backend/_build/prims.tsv" ]] || { echo "ocamljc: SDK is missing its primitive table" >&2; exit 3; }
+else
+  PATH="${bin:+$bin:}$PATH" "$root/backend/prims.sh"
+fi
+
+# the runtime: core and its decompressor (marshalled data), as the project tool's compiled programs
+cp="$core"
+for j in "$root"/launcher/target/lib/aircompressor-*.jar; do [[ -f "$j" ]] && cp="$cp:$j"; done
+# classes of the directories given with -I (a plugin's program)
+icp=""
+for d in ${incs[@]+"${incs[@]}"}; do [[ -d "$d/classes" ]] && icp="$icp:$(cd "$d/classes" && pwd)"; done
+
+compile_java_sources() {
+  local dir=$1 file
+  local -a sources
+  sources=()
+  if [[ -f "$dir/.java-sources" ]]; then
+    while IFS= read -r file; do sources+=("$dir/$file"); done < "$dir/.java-sources"
+  else
+    sources=("$dir"/*.java)
+  fi
+  if [[ -f "${sources[0]:-}" ]]; then
+    "${JAVA_HOME:+$JAVA_HOME/bin/}javac" -nowarn -d "$dir/classes" -cp "$cp:$std/classes$icp:$dir/classes" "${sources[@]}"
+  fi
+}
+
+if [[ -n "$shared" ]]; then
+  # a plugin: its units' classes and header (ocaml/dynheader, ocaml/units.properties) in a jar
+  [[ "$out" == *.cmxs ]] || { echo "ocamljc: -shared writes a plugin: -o NAME.cmxs" >&2; exit 2; }
+  work="${out%.cmxs}.jc"
+  mkdir -p "$work/classes"
+  OCAMLJC_LIST_JAVA=1 "$exe" -d "$work" -I "$std" -prims "$root/backend/_build/prims.tsv" -nostdlib -nocwd -shared "${args[@]}"
+  compile_java_sources "$work"
+  abs_out="$(cd "$(dirname "$out")" && pwd)/$(basename "$out")"
+  rm -f "$abs_out"
+  (cd "$work/classes" && "${bin}jar" cf "$abs_out" .)
+  (cd "$work" && "${bin}jar" uf "$abs_out" ocaml/dynheader ocaml/units.properties)
+  exit 0
+fi
+
+units=$(sed 's/,Std_exit$//' "$std/stdlib.units")
+for f in "${mls[@]}"; do b=$(basename "${f%.ml}"); units="$units,$(printf %s "${b:0:1}" | tr a-z A-Z)${b:1}"; done
+mkdir -p "$out/classes"
+OCAMLJC_LIST_JAVA=1 "$exe" -d "$out" -I "$std" -prims "$root/backend/_build/prims.tsv" -nostdlib -nocwd "${args[@]}" -main "$units,Std_exit"
+compile_java_sources "$out"
+out_abs="$(cd "$out" && pwd)"
+cat > "$out/run" <<EOF
+#!/usr/bin/env bash
+# Runs the program ocamljc compiled into this directory.
+exec "${bin}java" \${OCAMLJ_JAVA_OPTS:--Xmx4g} --add-exports=java.base/jdk.internal.vm=ALL-UNNAMED \\
+  --add-exports=java.base/jdk.internal.access=ALL-UNNAMED \\
+  --enable-native-access=ALL-UNNAMED -cp "$cp:$std/classes:$out_abs/classes" Main "\$@"
+EOF
+chmod +x "$out/run"

@@ -1,0 +1,82 @@
+<!-- title: Commands and configuration -->
+<p class="lead">Every <code>ocamlj</code> command, every <code>ocamlj.toml</code> key, and the
+environment variables that change behaviour.</p>
+
+<h2 id="commands">Commands</h2>
+<h3>Projects</h3>
+<table>
+<tr><th>Command</th><th>Description</th></tr>
+<tr><td><code>ocamlj new NAME</code></td><td>Create a project: <code>ocamlj.toml</code>, <code>dune-project</code>, <code>src/</code>, <code>test/</code>, <code>.gitignore</code>. A <code>group/artifact</code> name sets the Maven group, and the default group is <code>com.example</code>.</td></tr>
+<tr><td><code>ocamlj deps [--update]</code></td><td>Resolve Maven and opam dependencies, compile <code>java/</code> and <code>stubs/</code>, generate bindings, and write <code>ocamlj.lock</code>. <code>--update</code> re-resolves instead of using the lock.</td></tr>
+<tr><td><code>ocamlj build</code></td><td>Build the bytecode with dune, then the JVM classes (unless <code>backend = "interpreter"</code>)</td></tr>
+<tr><td><code>ocamlj run [args]</code></td><td>Build and run the main program</td></tr>
+<tr><td><code>ocamlj test</code></td><td>Build and run every <code>test/*.bc</code> executable. Any non-zero exit fails.</td></tr>
+<tr><td><code>ocamlj jar</code></td><td>Thin jar: <code>target/NAME-VERSION.jar</code> and <code>target/lib/</code></td></tr>
+<tr><td><code>ocamlj uberjar</code></td><td>Single runnable jar: <code>target/NAME-VERSION-standalone.jar</code></td></tr>
+<tr><td><code>ocamlj licenses</code></td><td>Licenses of all bundled components</td></tr>
+<tr><td><code>ocamlj lib</code></td><td>Package <code>[library]</code> for OCaml consumers and/or <code>[java]</code> for Java consumers</td></tr>
+<tr><td><code>ocamlj deploy [--repository URL]</code></td><td>Install the <code>lib</code> jar into <code>~/.m2</code>, or deploy it to a repository</td></tr>
+<tr><td><code>ocamlj lsp</code></td><td>Language server: ocaml-lsp plus Java bindings on demand</td></tr>
+<tr><td><code>ocamlj repl [args]</code></td><td>The OCaml toplevel on the JVM. In a project, with the Maven jars and <code>Jvm</code> loaded.</td></tr>
+<tr><td><code>ocamlj stubs</code></td><td>Write Java skeletons for primitives that have no stub (<code>c-libs = "java"</code>)</td></tr>
+</table>
+<h3>Programs and toolchain</h3>
+<table>
+<tr><th>Command</th><th>Description</th></tr>
+<tr><td><code>ocamlj [--cp JARS] prog.byte [args]</code></td><td>Run a bytecode program on the interpreter</td></tr>
+<tr><td><code>ocamlj compiled [--switch SW] prog.byte [args]</code></td><td>Compile a bytecode program built with <code>-bin-annot</code> to JVM classes, and run it</td></tr>
+<tr><td><code>ocamlj ocamlc ARGS</code></td><td><code>ocamlc</code> with the <code>Jvm</code> library and ocaml4j's primitives</td></tr>
+<tr><td><code>ocamlj toolchain bootstrap</code></td><td>Build OCaml 5.5.2's toolchain from source, on the JVM</td></tr>
+<tr><td><code>ocamlj toolchain check</code></td><td>Exercise the installed toolchain</td></tr>
+<tr><td><code>ocamljc FILES -o DIR</code></td><td>Compile OCaml files to JVM classes and a <code>DIR/run</code> script</td></tr>
+</table>
+
+<h2 id="ocamlj-toml">ocamlj.toml</h2>
+<table>
+<tr><th>Key</th><th>Default</th><th>Meaning</th></tr>
+<tr><td><code>[project] name</code></td><td>required</td><td><code>group/artifact</code>, used for Maven coordinates</td></tr>
+<tr><td><code>[project] version</code></td><td><code>0.1.0</code></td><td>The project's version</td></tr>
+<tr><td><code>[project] main</code></td><td><code>src/main</code></td><td>The dune executable to run, without <code>.bc</code></td></tr>
+<tr><td><code>[maven]</code></td><td></td><td><code>"group:artifact" = "version"</code></td></tr>
+<tr><td><code>[opam]</code></td><td></td><td><code>package = "version"</code>, or <code>"*"</code></td></tr>
+<tr><td><code>[build] backend</code></td><td><code>compiled</code></td><td><code>compiled</code> or <code>interpreter</code></td></tr>
+<tr><td><code>[build] opam-switch</code></td><td><code>ocamlj-5.5.2</code></td><td>The opam switch for <code>[opam]</code> packages, created on first use</td></tr>
+<tr><td><code>[build] c-libs</code></td><td><code>native</code></td><td><code>native</code> or <code>java</code>. See <a href="c-libraries.html">C libraries</a>.</td></tr>
+<tr><td><code>[c-libs] PACKAGE</code></td><td></td><td>Per-package override of <code>c-libs</code></td></tr>
+<tr><td><code>[bindgen] classes</code></td><td><code>[]</code></td><td>Extra classes to bind, besides those the sources mention</td></tr>
+<tr><td><code>[bindgen] packages</code></td><td><code>[]</code></td><td>Whole packages to bind</td></tr>
+<tr><td><code>[bindgen] scan</code></td><td><code>true</code></td><td>Bind the classes the sources mention</td></tr>
+<tr><td><code>[bindgen] nullable</code></td><td><code>[]</code></td><td>Members (<code>"java.sql.ResultSet.getString"</code>) whose result, or callback arguments, may be null: they become <code>option</code>s</td></tr>
+<tr><td><code>[run] jvm-options</code></td><td><code>[]</code></td><td>JVM options for <code>run</code> and <code>test</code></td></tr>
+<tr><td><code>[library] name</code>, <code>path</code></td><td>—, <code>src</code></td><td>The dune library that <code>ocamlj lib</code> packages for OCaml consumers</td></tr>
+<tr><td><code>[java] class</code></td><td></td><td>The Java facade class to generate</td></tr>
+<tr><td><code>[java] module</code></td><td></td><td>Export this OCaml module's whole signature</td></tr>
+<tr><td><code>[java.exports] NAME</code></td><td></td><td>Or export single functions: <code>{ ocaml = "M.f", type = "string -&gt; int" }</code></td></tr>
+</table>
+
+<h2>Environment variables</h2>
+<table>
+<tr><th>Variable</th><th>Effect</th></tr>
+<tr><td><code>OCAMLJ_BACKEND</code></td><td>Overrides <code>[build] backend</code></td></tr>
+<tr><td><code>OCAMLJ_OPAM_SWITCH</code></td><td>Overrides <code>[build] opam-switch</code></td></tr>
+<tr><td><code>OCAMLJ_HEAP</code></td><td>Maximum heap of programs (default <code>4g</code>)</td></tr>
+<tr><td><code>OCAMLJ_JAVA_OPTS</code></td><td>Extra JVM options for programs</td></tr>
+<tr><td><code>OCAMLJ_JAVA_HOME</code></td><td>The JDK that runs programs</td></tr>
+<tr><td><code>OCAMLJ_CLASSPATH</code></td><td>Jars on the class path, like <code>--cp</code></td></tr>
+<tr><td><code>OCAMLJ_CDS=0</code></td><td>Disable the launcher's class-data-sharing archive</td></tr>
+<tr><td><code>OCAMLJ_MASTER_LOCK=0</code></td><td>Let a domain's systhreads run in parallel</td></tr>
+<tr><td><code>OCAMLJ_STACK_MB</code></td><td>Main-thread stack of compiled programs (default 256 MB)</td></tr>
+<tr><td><code>OCAMLJ_REPOSITORY_USER</code>, <code>OCAMLJ_REPOSITORY_PASSWORD</code></td><td>Credentials for <code>ocamlj deploy --repository</code></td></tr>
+<tr><td><code>OCAMLJ_TOOLCHAIN</code></td><td>A bootstrapped toolchain for <code>ocamlj repl</code></td></tr>
+<tr><td><code>OCAMLJ_TRACE</code></td><td>Print every external command the tool runs, and the time of each build step</td></tr>
+<tr><td><code>OCAMLRUNPARAM</code></td><td>As for <code>ocamlrun</code>: <code>b</code> for backtraces, <code>d</code> for the domain limit, and so on</td></tr>
+</table>
+
+<h2>System properties</h2>
+<table>
+<tr><th>Property</th><th>Effect</th></tr>
+<tr><td><code>-Docamlj.masterLock=false</code></td><td>Let a domain's systhreads run in parallel</td></tr>
+<tr><td><code>-Docamlj.fibers=unwind</code></td><td>The interpreter's portable effects backend (the launcher's <code>--fibers=unwind</code>)</td></tr>
+<tr><td><code>-Docamlj.zstd=false</code></td><td>Behave as an OCaml built without zstd: <code>Marshal</code> never compresses</td></tr>
+<tr><td><code>-Docamljc.argv0=PATH</code></td><td><code>Sys.argv.(0)</code> of a compiled program</td></tr>
+</table>

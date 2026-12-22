@@ -1,0 +1,15 @@
+# M5 sample: Jackson from OCaml through typed bindings (tree model, generation, and enums).
+[project]
+name    = "org.ocaml4j.examples/jackson"
+version = "0.1.0"
+main    = "src/main"
+
+[maven]
+"com.fasterxml.jackson.core:jackson-databind" = "2.18.2"
+
+[bindgen]
+# textValue() returns null for non-text nodes
+nullable = ["com.fasterxml.jackson.databind.JsonNode.textValue"]
+
+[build]
+opam-switch = "ocamlj-compat"

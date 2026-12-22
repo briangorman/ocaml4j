@@ -1,0 +1,17 @@
+kind,n,mode,bytes,classes,methods,compile_s,latency_ms,rss_mb,output
+plain,1,never,5259,3,11,0.2,203.8,71.1,1
+plain,1,expanded,111571,83,317,0.3,201.8,71.9,1
+plain,5,never,11614,7,27,0.19,200.2,71.3,15
+plain,5,expanded,490911,403,1440,0.57,201.6,73.5,15
+escaped,1,never,5952,3,11,0.18,199.7,71.3,2
+escaped,1,expanded,112079,83,317,0.26,207.0,71.9,2
+escaped,5,never,13981,7,27,0.21,201.4,71.5,20
+escaped,5,expanded,492882,403,1440,0.48,209.2,73.3,20
+hidden,1,never,5263,3,11,0.18,195.9,71.3,1
+hidden,1,expanded,111574,83,317,0.24,202.6,71.9,1
+hidden,5,never,11646,7,27,0.18,194.2,71.5,15
+hidden,5,expanded,490693,403,1440,0.42,210.1,73.7,15
+stateful,1,never,9659,7,26,0.19,196.9,70.7,1
+stateful,1,expanded,13319,11,42,0.18,198.6,70.5,1
+stateful,5,never,12712,7,26,0.19,200.4,71.1,5
+stateful,5,expanded,31010,27,106,0.17,201.3,70.9,5

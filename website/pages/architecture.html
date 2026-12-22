@@ -1,0 +1,106 @@
+<!-- title: Architecture -->
+<p class="lead">Two engines run OCaml on one shared runtime. The compiler turns typed OCaml into
+JVM classes. The interpreter runs <code>ocamlc</code> bytecode. Both use the same values,
+primitives and interop, which live in a plain-Java core.</p>
+
+<div class="diagram" role="img" aria-label="OCaml source goes through dune and ocamlc. Typed .cmt files go to ocamljc, which writes JVM classes. Bytecode goes to the Truffle interpreter. Both run on the shared Java runtime core, which calls Java libraries and C stubs.">
+<svg viewBox="0 0 760 330" width="760" height="330" xmlns="http://www.w3.org/2000/svg">
+  <defs><marker id="arrowhead" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z"/></marker></defs>
+  <rect class="box" x="10" y="130" width="140" height="58" rx="8"/>
+  <text x="80" y="155" text-anchor="middle">OCaml source</text>
+  <text class="small" x="80" y="172" text-anchor="middle">+ opam, Maven deps</text>
+
+  <rect class="box" x="195" y="130" width="130" height="58" rx="8"/>
+  <text x="260" y="155" text-anchor="middle">dune + ocamlc</text>
+  <text class="small" x="260" y="172" text-anchor="middle">OCaml 5.5.2</text>
+
+  <rect class="box hl" x="375" y="40" width="130" height="58" rx="8"/>
+  <text x="440" y="65" text-anchor="middle">ocamljc</text>
+  <text class="small" x="440" y="82" text-anchor="middle">Clambda → classes</text>
+
+  <rect class="box" x="555" y="40" width="190" height="58" rx="8"/>
+  <text x="650" y="65" text-anchor="middle">JVM classes</text>
+  <text class="small" x="650" y="82" text-anchor="middle">the compiled program</text>
+
+  <rect class="box hl" x="375" y="220" width="130" height="58" rx="8"/>
+  <text x="440" y="245" text-anchor="middle">Truffle interpreter</text>
+  <text class="small" x="440" y="262" text-anchor="middle">runtime/</text>
+
+  <rect class="box hl" x="555" y="140" width="190" height="92" rx="8"/>
+  <text x="650" y="165" text-anchor="middle">Shared runtime (core/)</text>
+  <text class="small" x="650" y="183" text-anchor="middle">values · primitives · I/O · Marshal</text>
+  <text class="small" x="650" y="199" text-anchor="middle">Unix · threads · effects</text>
+  <text class="small" x="650" y="215" text-anchor="middle">Java interop · C API bridge</text>
+
+  <rect class="box" x="555" y="262" width="190" height="50" rx="8"/>
+  <text x="650" y="284" text-anchor="middle">Java libraries, C stubs</text>
+  <text class="small" x="650" y="300" text-anchor="middle">JDK 25</text>
+
+  <path class="arrow" d="M150,159 L193,159"/>
+  <path class="arrow" d="M325,150 C350,120 350,75 373,70"/>
+  <text class="small" x="300" y="100">typed .cmt</text>
+  <path class="arrow" d="M325,170 C350,200 350,245 373,249"/>
+  <text class="small" x="300" y="228">bytecode</text>
+  <path class="arrow" d="M505,69 L553,69"/>
+  <path class="arrow" d="M650,98 L650,138"/>
+  <path class="arrow" d="M505,240 C530,230 535,205 553,200"/>
+  <path class="arrow" d="M650,232 L650,260"/>
+</svg>
+</div>
+
+<h2>Components</h2>
+<table>
+<tr><th>Directory</th><th>Role</th></tr>
+<tr><td><code>backend/</code></td><td><a href="compiler.html">ocamljc</a>, written in OCaml against compiler-libs. It writes JVM class files directly.</td></tr>
+<tr><td><code>core/</code></td><td><a href="runtime.html">The shared runtime</a> in plain Java, with no Truffle dependency: the <code>.byte</code> loader, the unmarshaller, values, all primitives, I/O, Unix, threads, interop, and the Java side of the C API bridge. Compiled programs need only this.</td></tr>
+<tr><td><code>runtime/</code></td><td><a href="interpreter.html">The Truffle interpreter</a>: root nodes, the dispatch loop, call nodes with inline caches, tail calls, effects for bytecode, and polyglot interop.</td></tr>
+<tr><td><code>launcher/</code></td><td><code>bin/ocamlj</code>: runs bytecode, and passes project commands to the tool. Also the jar entry points.</td></tr>
+<tr><td><code>tool/</code></td><td><a href="projects.html">The project tool</a>: <code>ocamlj.toml</code>, the lockfile, Maven Resolver, the opam driver, bindgen, dune integration, packaging, Java facades, and the language server</td></tr>
+<tr><td><code>ocaml-lib/</code></td><td>OCaml-side libraries: <code>Jvm</code> (interop), the method-call ppx, and the signature describer used for Java facades</td></tr>
+<tr><td><code>capi/</code></td><td>The C shim <code>libocaml4j_capi</code> that implements OCaml's C API for stub libraries</td></tr>
+<tr><td><code>maven-plugin/</code></td><td>The same build as Maven goals</td></tr>
+<tr><td><code>toolchain/</code></td><td><a href="toolchain.html">Bootstrap</a> of OCaml 5.5.2 from source, on the JVM</td></tr>
+<tr><td><code>ocaml4j/</code></td><td>Java stubs and Maven Resolver dependencies for the OCaml build tool</td></tr>
+<tr><td><code>tests/</code></td><td>Differential tests, OCaml's test suite runner, opam compatibility, LSP and QEMU tests</td></tr>
+</table>
+
+<h2>Why the core has no Truffle dependency</h2>
+<p>Most of the code is the runtime, not the interpreter. Keeping it plain Java means three
+things. The runtime can be tested on its own. Compiled programs run on any JDK 25 without
+Truffle or Graal: on stock HotSpot, with smaller jars. And the two engines share values,
+so compiled code and bytecode can be mixed for Dynlink and the toplevel.</p>
+<p>Some rules keep the boundary clean:</p>
+<ul>
+  <li><code>core/</code> has no Truffle imports. The build checks this.</li>
+  <li>Primitives are plain static Java methods annotated <code>@Primitive("caml_...")</code>.
+  The interpreter wraps them in nodes, and compiled code calls them directly.</li>
+  <li>Primitives that call back into OCaml do so through a small interface that each engine
+  implements.</li>
+</ul>
+
+<h2>A project build, end to end</h2>
+<ol>
+  <li><code>ocamlj deps</code> resolves Maven jars and opam packages, compiles the project's Java,
+  and generates bindings into <code>ocamlj-gen/</code>.</li>
+  <li>Dune builds bytecode with OCaml 5.5.2. The <code>.cmt</code> files carry the typed tree of
+  every unit.</li>
+  <li>ocamljc compiles each linked unit's typed tree through OCaml's middle end to JVM
+  classes. Results are cached by content.</li>
+  <li>The program runs on <code>core</code> with the Maven class path, or is packaged into a
+  jar.</li>
+</ol>
+<p>With <code>backend = "interpreter"</code>, step 3 is skipped and the bytecode runs on the
+Truffle interpreter.</p>
+
+<h2>Java calls</h2>
+<p>Generated bindings are <code>external</code>s whose primitive names encode a Java member.
+Both engines understand them. The compiler emits a direct <code>invoke*</code> instruction. The
+interpreter binds a method handle per call site. Ordinary OCaml tools see them as C primitives,
+so they work unchanged. See <a href="java-interop.html#how-calls-are-compiled">how calls are
+compiled</a>.</p>
+
+<h2>Further reading</h2>
+<ul>
+  <li><a href="runtime.html">The shared runtime</a>: values, effects, threads, GC</li>
+  <li><a href="compiler.html">The compiler</a> and <a href="interpreter.html">the interpreter</a></li>
+</ul>

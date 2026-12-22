@@ -1,0 +1,7 @@
+; The Renaissance benchmark has its own Dune project and optional domainslib dependency.
+(vendored_dirs bench)
+
+(executable
+ (name ocamljc)
+ (flags (:standard -w +a-4-9-40-41-42-44-45-70 -warn-error -a))
+ (libraries compiler-libs.optcomp))

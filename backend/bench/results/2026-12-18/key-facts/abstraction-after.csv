@@ -1,0 +1,45 @@
+workload,vm,fork,variant,ms,bytes_per_iter,gc_ms
+fold,hotspot,0,local,36.989,243651816,214
+fold,hotspot,0,other unit,37.447,243588835,257
+fold,hotspot,0,hidden callback,73.1845,1008830355,557
+fold,hotspot,0,specialized,13.748,2711622,0
+fold,hotspot,1,other unit,37.065,243259580,244
+fold,hotspot,1,hidden callback,73.121,1008812048,568
+fold,hotspot,1,specialized,13.633,2688362,0
+fold,hotspot,1,local,38.376,243437749,247
+fold,hotspot,2,hidden callback,77.5305,1008749009,534
+fold,hotspot,2,specialized,13.8295,2699229,0
+fold,hotspot,2,local,36.7635,243652380,130
+fold,hotspot,2,other unit,36.4775,243542755,132
+fold,hotspot,3,specialized,13.7445,2690018,0
+fold,hotspot,3,local,36.6585,243571195,128
+fold,hotspot,3,other unit,36.8185,243585056,126
+fold,hotspot,3,hidden callback,73.856,1008779692,294
+heap,hotspot,0,functor here,15.727,8474574,5
+heap,hotspot,0,functor elsewhere,15.676,8456728,6
+heap,hotspot,0,Pqueue.MakeMin,27.466,4893873,5
+heap,hotspot,0,specialized,10.984,2075271,0
+heap,hotspot,1,functor elsewhere,15.942,8500317,5
+heap,hotspot,1,Pqueue.MakeMin,27.2005,4893873,5
+heap,hotspot,1,specialized,10.9035,2075269,0
+heap,hotspot,1,functor here,15.836,8495806,4
+heap,hotspot,2,Pqueue.MakeMin,27.4675,4893871,5
+heap,hotspot,2,specialized,11.032,2075272,0
+heap,hotspot,2,functor here,16.073,8506777,4
+heap,hotspot,2,functor elsewhere,15.787,8464453,4
+heap,hotspot,3,specialized,11.0055,2075271,0
+heap,hotspot,3,functor here,15.6435,8399856,5
+heap,hotspot,3,functor elsewhere,15.371,8503324,5
+heap,hotspot,3,Pqueue.MakeMin,27.004,4893873,5
+map,hotspot,0,user functor,89.157,177326888,16
+map,hotspot,0,Map.Make,88.109,177361860,18
+map,hotspot,0,specialized,91.2475,177251844,21
+map,hotspot,1,Map.Make,89.2965,177368511,19
+map,hotspot,1,specialized,89.807,177270537,19
+map,hotspot,1,user functor,90.3915,177324837,21
+map,hotspot,2,specialized,92.055,177294149,21
+map,hotspot,2,user functor,91.5385,177343072,20
+map,hotspot,2,Map.Make,91.3725,177354531,21
+map,hotspot,3,user functor,90.7395,177337554,19
+map,hotspot,3,Map.Make,88.8455,177363225,20
+map,hotspot,3,specialized,90.65,177345012,20

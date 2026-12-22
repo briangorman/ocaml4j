@@ -1,0 +1,13 @@
+; M11 example: built by dune, ocamlc, menhir, ocamllex and a ppx all running on ocaml4j
+; (toolchain/target/ocaml-5.5.2-jvm, see scripts/build-jvm-toolchain.sh).
+(menhir
+ (modules parser))
+
+(ocamllex lexer)
+
+(executable
+ (name main)
+ (modes byte)
+ (preprocess
+  (pps ppx_sexp_conv))
+ (libraries sexplib0))

@@ -1,0 +1,61 @@
+<!-- title: ocaml4j -->
+<div class="hero">
+<p class="lead">ocaml4j compiles OCaml 5.5.2 to JVM classes and runs OCaml bytecode on JDK 25. Use Java libraries from OCaml, expose OCaml functions to Java, and package applications as jars.</p>
+</div>
+
+<div class="facts">
+  <div class="fact"><b>OCaml 5.5.2</b><span>effects, domains, threads, Unix, Str</span></div>
+  <div class="fact"><b>JDK 25</b><span>GraalVM or HotSpot</span></div>
+  <div class="fact"><b>2 engines</b><span>a compiler to JVM classes, and a bytecode interpreter</span></div>
+</div>
+
+<h2>What it is</h2>
+<p>ocaml4j has four main parts:</p>
+<ul>
+  <li><strong><a href="compiler.html">ocamljc</a></strong>, a compiler that turns OCaml into JVM
+  classes. It shares OCaml’s type checker and compiler middle end with <code>ocamlopt</code>.</li>
+  <li><strong><a href="interpreter.html">A bytecode interpreter</a></strong> built on GraalVM's
+  Truffle. It runs unmodified <code>ocamlc</code> output, including the OCaml toolchain itself.</li>
+  <li><strong><a href="projects.html">The <code>ocamlj</code> project tool</a></strong>. It resolves Maven and opam dependencies, generates typed Java bindings,
+  drives Dune, and runs, tests and packages the result.</li>
+  <li><strong><a href="java-interop.html">Typed interop in both directions</a></strong>: Java
+  classes as OCaml modules, and OCaml modules as Java classes.</li>
+</ul>
+
+<pre><code><span class="k">let</span> conn : Java.Sql.Connection.t =
+  [%jvm Java.Sql.DriverManager.getConnection "jdbc:h2:mem:demo"] <span class="k">in</span>
+<span class="k">let</span> st : Java.Sql.Statement.t = conn#!createStatement () <span class="k">in</span>
+ignore (st#!execute "CREATE TABLE t (id INT)");
+<span class="k">let</span> rs : Java.Sql.ResultSet.t = st#!executeQuery "SELECT COUNT(*) FROM t" <span class="k">in</span>
+<span class="k">while</span> rs#!next () <span class="k">do</span> Printf.printf "%d\n" (rs#!getInt 1) <span class="k">done</span></code></pre>
+<p class="caption">JDBC from OCaml. The bindings are generated from the jar's class files, and
+the compiler checks every call.</p>
+
+<h2>Where to start</h2>
+<div class="cards">
+  <a class="card" href="getting-started.html"><span class="card-title">Getting started</span><p>Install the SDK or build from source, then run a first program and a first project.</p></a>
+  <a class="card" href="projects.html#maven-builds"><span class="card-title">Maven builds</span><p>Install the plugin, test an OCaml project and run the standalone jar.</p></a>
+  <a class="card" href="java-interop.html"><span class="card-title">Calling Java</span><p>Generated bindings, the <code>#!</code> method-call syntax, callbacks, subclassing, exceptions.</p></a>
+  <a class="card" href="examples.html"><span class="card-title">Examples</span><p>JDBC, Netty, Kafka, Spark, JavaFX, a web app, Maven builds and Java consumers.</p></a>
+  <a class="card" href="architecture.html"><span class="card-title">How it works</span><p>Two engines on one runtime, and how a build turns OCaml source into JVM classes.</p></a>
+  <a class="card" href="performance.html"><span class="card-title">Performance</span><p>Benchmark results against Java, Scala 3, Clojure and native OCaml.</p></a>
+</div>
+
+<h2>Commands at a glance</h2>
+<table>
+<tr><th>Familiar tool or task</th><th>On the JVM</th></tr>
+<tr><td><code>ocamlopt</code>, ahead-of-time compilation</td><td><code>ocamljc hello.ml -o hello</code> writes JVM classes and a run script</td></tr>
+<tr><td><code>ocamlc</code>, bytecode compilation</td><td><code>ocamlj ocamlc hello.ml -o hello.byte</code>: OCaml's own compiler, with the <code>Jvm</code> library</td></tr>
+<tr><td><code>ocamlrun</code></td><td><code>ocamlj hello.byte</code> runs bytecode on the interpreter</td></tr>
+<tr><td><code>ocaml</code>, the toplevel</td><td><code>ocamlj repl</code></td></tr>
+<tr><td>Dune and opam workflow</td><td><code>ocamlj build</code>, <code>run</code> and <code>test</code>, from an <code>ocamlj.toml</code></td></tr>
+<tr><td><code>ocamldep</code>, <code>ocamllex</code>, <code>ocamlyacc</code>…</td><td><code>ocamlj toolchain bootstrap</code> builds them from source, on the JVM</td></tr>
+<tr><td>Distribution</td><td><code>ocamlj jar</code>, <code>uberjar</code>, <code>lib</code> and <code>deploy</code></td></tr>
+</table>
+
+<h2>Status</h2>
+<p>The examples use JDBC,
+Netty, Kafka, Spark and JavaFX. ocaml4j rebuilds the
+OCaml compiler from source on the JVM. Linux x86-64 is the main platform. Linux AArch64 runs
+under QEMU in a smoke suite, and CI includes macOS on AArch64. Windows is unsupported. Known
+gaps are listed under <a href="compatibility.html#known-gaps">Compatibility</a>.</p>

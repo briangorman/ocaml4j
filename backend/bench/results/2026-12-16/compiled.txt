@@ -1,0 +1,25 @@
+program        ocamlopt       jvm  jvm/opt      java  jvm/java   jvm 1st   (ms; steady = median of last 10)
+bdd                88.9     141.9    1.60x                         203.5
+binarytrees        60.1      38.2    0.64x      59.0     0.65x     102.4
+boyer             155.5     131.7    0.85x     104.7     1.26x     243.9
+exceptions         38.6      11.3    0.29x                          48.9
+fannkuch          238.9     199.1    0.83x     192.1     1.04x     230.8
+fib                 2.7       2.0    0.76x       3.1     0.66x       7.4
+hamming            40.6      21.8    0.54x                         126.7
+hashtbl            59.1      77.6    1.31x      62.5     1.24x     219.7
+higherorder         1.0       0.9    0.87x       0.9     0.98x       5.4
+jsoncli             3.3       6.4    1.93x       1.1     5.63x      79.2
+knucleotide       541.0     428.8    0.79x     271.8     1.58x     695.6
+mandelbrot         19.1      26.9    1.41x                          67.5
+mapfunctor        152.6     256.3    1.68x      44.6     5.75x     291.6
+nbody               8.8       9.7    1.11x       9.5     1.02x      41.0
+nucleic            21.1      35.6    1.69x                         132.4
+objects            11.2      19.4    1.74x                         118.0
+parallelwordcount      14.8      13.2    0.89x       4.5     2.93x      57.1
+polylist           14.9      31.0    2.08x      21.9     1.41x     113.7
+printf             55.9      74.7    1.34x                         382.9
+sieve             100.1      75.9    0.76x                         358.7
+sorting           265.9     349.9    1.32x                         707.8
+spectralnorm       19.2       7.5    0.39x       6.6     1.12x      30.5
+takc               16.6      17.6    1.06x                          22.0
+taku               17.3      17.0    0.98x                          20.5

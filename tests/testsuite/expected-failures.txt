@@ -1,0 +1,44 @@
+# Tests of ocaml/testsuite 5.5.2 that are expected to fail on ocamlj.
+# One test per line; regenerate with -Ptestsuite -Dtestsuite.update=true.
+# "test.ml flaky": timing-dependent, may pass or fail.
+#   fork_*, multicore_fork_*: Unix.fork is not supported on the JVM (ENOSYS).
+#   ephetest: test 7, an ephemeron reachable only from its own data, stays alive (no JVM ephemerons).
+#   weaklifetime: counted major collections include G1 young ones, which do not clear weak
+#     pointers to old values.
+#   test_finaliser_gc, test_gc_alarm, opaque, finaliser2, finaliser_handover: Gc.finalise (and
+#     Gc.create_alarm, built on it) is accepted but never runs; passing the dead value back would
+#     need Java finalization. test_gc_alarm allocates until its memory cap.
+#   ephetest3 (flaky): hashtable statistics depend on when the JVM collects.
+#   DLS_thread_safety (flaky): passed 1 run in 6.
+#   statmemprof/*: Gc.Memprof (statistical memory profiling) is not supported: the JVM does not
+#     expose sampled allocations to a program (Gc.Memprof.start fails).
+callback/test_finaliser_gc.ml
+callback/test_gc_alarm.ml
+lib-sys/opaque.ml
+lib-unix/common/fork_cleanup.ml
+lib-unix/common/fork_cleanup_systhreads.ml
+lib-unix/common/multicore_fork_domain_alone.ml
+lib-unix/common/multicore_fork_domain_alone2.ml
+statmemprof/alloc_counts.ml
+statmemprof/arrays_in_major.ml
+statmemprof/arrays_in_minor.ml
+statmemprof/blocking_in_callback.ml
+statmemprof/comballoc.ml
+statmemprof/custom.ml
+statmemprof/discard_in_callback.ml
+statmemprof/exception_callback.ml
+statmemprof/exception_callback_minor.ml
+statmemprof/exception_comballoc.ml
+statmemprof/intern.ml
+statmemprof/minor_heap_edge.ml
+statmemprof/moved_while_blocking.ml
+statmemprof/restart.ml
+statmemprof/start_stop.ml
+statmemprof/stop_start_in_callback.ml
+statmemprof/thread_exit_in_callback.ml
+weak-ephe-final/ephetest.ml
+weak-ephe-final/finaliser2.ml
+weak-ephe-final/finaliser_handover.ml
+weak-ephe-final/weaklifetime.ml
+lib-domain/DLS_thread_safety.ml flaky
+weak-ephe-final/ephetest3.ml flaky

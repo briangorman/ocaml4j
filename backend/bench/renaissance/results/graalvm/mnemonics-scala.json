@@ -1,0 +1,273 @@
+{
+  "benchmarks": ["mnemonics-scala"],
+  "format_version": 6,
+  "data": {
+    "mnemonics-scala": {
+      "results": [{
+        "duration_ns": 2069406278,
+        "uptime_ns": 478213785
+      }, {
+        "duration_ns": 1388727994,
+        "uptime_ns": 2755899811
+      }, {
+        "duration_ns": 1352865000,
+        "uptime_ns": 4295843308
+      }, {
+        "duration_ns": 1357872608,
+        "uptime_ns": 5765911644
+      }, {
+        "duration_ns": 1386456293,
+        "uptime_ns": 7245168244
+      }, {
+        "duration_ns": 1367723918,
+        "uptime_ns": 8750661535
+      }, {
+        "duration_ns": 1377476909,
+        "uptime_ns": 10236101522
+      }, {
+        "duration_ns": 1361673934,
+        "uptime_ns": 11738939881
+      }, {
+        "duration_ns": 1351362755,
+        "uptime_ns": 13219108469
+      }, {
+        "duration_ns": 1355451654,
+        "uptime_ns": 14692363747
+      }, {
+        "duration_ns": 1355512877,
+        "uptime_ns": 16160832284
+      }, {
+        "duration_ns": 1352458860,
+        "uptime_ns": 17628670279
+      }, {
+        "duration_ns": 1366699374,
+        "uptime_ns": 19097667742
+      }, {
+        "duration_ns": 1350513889,
+        "uptime_ns": 20592224831
+      }, {
+        "duration_ns": 1351750696,
+        "uptime_ns": 22070277443
+      }, {
+        "duration_ns": 1353987667,
+        "uptime_ns": 23534696820
+      }],
+      "termination": "normal"
+    }
+  },
+  "environment": {
+    "os": {
+      "virt_mem_committed": 112333328384,
+      "name": "Linux",
+      "open_fd_count": 18,
+      "available_processors": 26,
+      "phys_mem_total": 12884901888,
+      "version": "6.8.0-147-generic",
+      "arch": "amd64",
+      "max_fd_count": 1048576,
+      "swap_space_free": 0,
+      "phys_mem_free": 10078797824,
+      "swap_space_total": 0
+    },
+    "vm": {
+      "termination": "normal",
+      "name": "OpenJDK 64-Bit Server VM",
+      "classloading": {
+        "class_count": 2932,
+        "classes_total": 2932
+      },
+      "start_ns": 4155566499965223,
+      "mode": "mixed mode, sharing",
+      "args": ["-XX:ThreadPriorityPolicy=1", "-XX:+UnlockExperimentalVMOptions", "-XX:+EnableJVMCIProduct", "-XX:+EnableJVMCI", "-XX:-UnlockExperimentalVMOptions", "-Xms4g", "-Xmx4g", "--enable-native-access=ALL-UNNAMED", "--add-exports=java.base/jdk.internal.vm=ALL-UNNAMED", "--sun-misc-unsafe-memory-access=allow"],
+      "vendor": "GraalVM Community",
+      "spec_vendor": "Oracle Corporation",
+      "spec_name": "Java Virtual Machine Specification",
+      "compiler": {
+        "name": "HotSpot 64-Bit Tiered Compilers",
+        "compilation_time_ms": 2018
+      },
+      "start_iso": "2026-12-08T01:53:51.335Z",
+      "collectors": [{
+        "name": "G1 Young Generation",
+        "collection_count": 33,
+        "collection_time_ms": 119
+      }, {
+        "name": "G1 Concurrent GC",
+        "collection_count": 0,
+        "collection_time_ms": 0
+      }, {
+        "name": "G1 Old Generation",
+        "collection_count": 16,
+        "collection_time_ms": 130
+      }],
+      "start_unix_ms": 1796694831335,
+      "version": "25.0.2+10-jvmci-b01",
+      "pools": [{
+        "name": "CodeHeap 'non-nmethods'",
+        "type": "NON_HEAP",
+        "usage": {
+          "init": 2555904,
+          "used": 4017152,
+          "committed": 4521984,
+          "max": 8171520
+        },
+        "peak_usage": {
+          "init": 2555904,
+          "used": 4018432,
+          "committed": 4521984,
+          "max": 8171520
+        }
+      }, {
+        "name": "Metaspace",
+        "type": "NON_HEAP",
+        "usage": {
+          "init": 0,
+          "used": 16193032,
+          "committed": 16449536,
+          "max": -1
+        },
+        "peak_usage": {
+          "init": 0,
+          "used": 16193032,
+          "committed": 16449536,
+          "max": -1
+        }
+      }, {
+        "name": "CodeHeap 'profiled nmethods'",
+        "type": "NON_HEAP",
+        "usage": {
+          "init": 2555904,
+          "used": 3859328,
+          "committed": 4390912,
+          "max": 121741312
+        },
+        "peak_usage": {
+          "init": 2555904,
+          "used": 4365952,
+          "committed": 4390912,
+          "max": 121741312
+        }
+      }, {
+        "name": "Compressed Class Space",
+        "type": "NON_HEAP",
+        "usage": {
+          "init": 0,
+          "used": 2213728,
+          "committed": 2359296,
+          "max": 1073741824
+        },
+        "peak_usage": {
+          "init": 0,
+          "used": 2213728,
+          "committed": 2359296,
+          "max": 1073741824
+        }
+      }, {
+        "name": "G1 Eden Space",
+        "type": "HEAP",
+        "usage": {
+          "init": 213909504,
+          "used": 507510784,
+          "committed": 2552233984,
+          "max": -1
+        },
+        "peak_usage": {
+          "init": 213909504,
+          "used": 2575302656,
+          "committed": 2575302656,
+          "max": -1
+        }
+      }, {
+        "name": "G1 Old Gen",
+        "type": "HEAP",
+        "usage": {
+          "init": 4081057792,
+          "used": 7811872,
+          "committed": 1719664640,
+          "max": 4294967296
+        },
+        "peak_usage": {
+          "init": 4081057792,
+          "used": 7811872,
+          "committed": 4081057792,
+          "max": 4294967296
+        }
+      }, {
+        "name": "G1 Survivor Space",
+        "type": "HEAP",
+        "usage": {
+          "init": 0,
+          "used": 21095112,
+          "committed": 23068672,
+          "max": -1
+        },
+        "peak_usage": {
+          "init": 0,
+          "used": 21836104,
+          "committed": 23068672,
+          "max": -1
+        }
+      }, {
+        "name": "CodeHeap 'non-profiled nmethods'",
+        "type": "NON_HEAP",
+        "usage": {
+          "init": 2555904,
+          "used": 923008,
+          "committed": 2555904,
+          "max": 121745408
+        },
+        "peak_usage": {
+          "init": 2555904,
+          "used": 923008,
+          "committed": 2555904,
+          "max": 121745408
+        }
+      }],
+      "uptime_ms": 25071,
+      "compressed_oops_mode": "Zero based",
+      "threads": {
+        "thread_count": 6,
+        "thread_count_max": 7,
+        "daemon_thread_count": 5,
+        "threads_total": 22
+      },
+      "spec_version": "25",
+      "memory": {
+        "heap_usage": {
+          "init": 4294967296,
+          "used": 536417768,
+          "committed": 4294967296,
+          "max": 4294967296
+        },
+        "nonheap_usage": {
+          "init": 7667712,
+          "used": 27161688,
+          "committed": 30277632,
+          "max": -1
+        },
+        "pending_finalization_count": 0
+      }
+    },
+    "jre": {
+      "java_version": "25.0.2",
+      "name": "OpenJDK Runtime Environment",
+      "class_path": ["~/.cache/ocaml4j/renaissance-0.16.2/target/renaissance-gpl-0.16.2-SNAPSHOT.jar"],
+      "spec_version": "25",
+      "spec_vendor": "Oracle Corporation",
+      "spec_name": "Java Platform API Specification",
+      "home": "~/.local/opt/graalvm-community-openjdk-25.0.2+10.1",
+      "version": "25.0.2+10-jvmci-b01",
+      "java_vendor": "GraalVM Community",
+      "library_path": ["/usr/java/packages/lib", "/usr/lib64", "/lib64", "/lib", "/usr/lib"]
+    }
+  },
+  "suite": {
+    "git": {
+      "commit_hash": "c39a7bdf0fbe08c3d347129a37d1870d1e30ceed",
+      "commit_date": "2026-10-05T20:03:33+0200",
+      "dirty": "true"
+    },
+    "name": "Renaissance Benchmark Suite",
+    "version": "0.16.2-SNAPSHOT"
+  }
+}

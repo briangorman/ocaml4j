@@ -1,0 +1,5 @@
+(executables
+ (names test_calc test_ui)
+ (modes byte)
+ (libraries calc calc_ui jvm jbind)
+ (link_flags (:include %{project_root}/ocamlj-gen/link_flags.sexp)))

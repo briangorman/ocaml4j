@@ -1,0 +1,44 @@
+# Tests of the OCaml testsuite that fail when compiled by ocamljc (OCamlTestsuiteTest, profile
+# testsuite-jvm). As in expected-failures.txt (whose reasons apply here too):
+#   fork_*, multicore_fork_*: Unix.fork is not supported on the JVM (ENOSYS).
+#   test_finaliser_gc, test_gc_alarm, opaque, finaliser2, finaliser_handover: Gc.finalise and
+#     Gc alarms run when the JVM collects, not at Gc.full_major.
+#   ephetest, weaklifetime: JVM weak references and collections (no ephemerons; young
+#     collections are counted as major ones).
+#   statmemprof/*: Gc.Memprof is not supported (Gc.Memprof.start fails).
+# Compiled code only:
+#   tls (flaky): five threads wait for one mutex; which gets it next is up to the scheduler, in
+#     OCaml too (ocamlrun's own output varies between runs).
+#   ephetest3 (flaky): whether its last table grows to 2048 buckets depends on how many
+#     ephemerons the JVM has cleared when it resizes; under the suite's parallel load it stays at
+#     1024 about half the time (6/16 passes before and 8/16 after the 2026-12-18 removals).
+callback/test_finaliser_gc.ml
+callback/test_gc_alarm.ml
+lib-sys/opaque.ml
+lib-threads/tls.ml flaky
+lib-unix/common/fork_cleanup.ml
+lib-unix/common/fork_cleanup_systhreads.ml
+lib-unix/common/multicore_fork_domain_alone.ml
+lib-unix/common/multicore_fork_domain_alone2.ml
+statmemprof/alloc_counts.ml
+statmemprof/arrays_in_major.ml
+statmemprof/arrays_in_minor.ml
+statmemprof/blocking_in_callback.ml
+statmemprof/comballoc.ml
+statmemprof/custom.ml
+statmemprof/discard_in_callback.ml
+statmemprof/exception_callback.ml
+statmemprof/exception_callback_minor.ml
+statmemprof/exception_comballoc.ml
+statmemprof/intern.ml
+statmemprof/minor_heap_edge.ml
+statmemprof/moved_while_blocking.ml
+statmemprof/restart.ml
+statmemprof/start_stop.ml
+statmemprof/stop_start_in_callback.ml
+statmemprof/thread_exit_in_callback.ml
+weak-ephe-final/ephetest.ml
+weak-ephe-final/ephetest3.ml flaky
+weak-ephe-final/finaliser2.ml
+weak-ephe-final/finaliser_handover.ml
+weak-ephe-final/weaklifetime.ml

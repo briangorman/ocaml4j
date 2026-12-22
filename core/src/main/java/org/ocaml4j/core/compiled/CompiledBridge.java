@@ -1,0 +1,66 @@
+package org.ocaml4j.core.compiled;
+
+import java.util.concurrent.locks.ReentrantLock;
+import java.util.function.Function;
+
+import org.ocaml4j.api.OCamlBridge;
+import org.ocaml4j.api.OCamlError;
+import org.ocaml4j.core.BridgeValues;
+import org.ocaml4j.core.JavaRef;
+import org.ocaml4j.core.OCamlException;
+import org.ocaml4j.core.Printexc;
+import org.ocaml4j.core.Values;
+
+/**
+ * The bridge of a compiled facade program (OCamlBridge.load): loaded, with this whole runtime,
+ * by the program's own class loader; constructing it runs the program's top-level code (Main.init).
+ */
+public final class CompiledBridge extends BridgeValues {
+    private final ReentrantLock lock = new ReentrantLock();
+    private volatile boolean concurrent;
+
+    public CompiledBridge(String name) throws ReflectiveOperationException {
+        java.lang.reflect.Method init = Class.forName("Main", true, CompiledBridge.class.getClassLoader()).getMethod("init");
+        Rt.library(name, () -> {
+            try {
+                init.invoke(null);
+            } catch (java.lang.reflect.InvocationTargetException e) {
+                throw Rt.sneaky(e.getCause());
+            } catch (IllegalAccessException e) {
+                throw new IllegalStateException(e);
+            }
+        });
+    }
+
+    @Override
+    public OCamlBridge setConcurrent(boolean concurrent) {
+        this.concurrent = concurrent;
+        return this;
+    }
+
+    @Override
+    public Object callRaw(String name, Object... args) {
+        Object f = Rt.rt.namedValues.get(name);
+        if (f == null) throw new IllegalArgumentException("no OCaml function registered as " + name);
+        return applyRaw(f, args); // no arguments: applied to unit, as the facade program registers values
+    }
+
+    @Override
+    public Object applyRaw(Object closure, Object... args) {
+        Object[] a = args.length == 0 ? new Object[] {Values.UNIT} : args;
+        boolean locked = !concurrent;
+        if (locked) lock.lock();
+        try {
+            return Rt.rt.callback(closure, a);
+        } catch (OCamlException e) {
+            throw new OCamlError(Printexc.format(e.value), e.value, e);
+        } finally {
+            if (locked) lock.unlock();
+        }
+    }
+
+    @Override
+    public Object closure(Function<Object[], Object> fn, int arity) {
+        return callRaw("ocamlj.closure", new JavaRef(fn), (long) arity);
+    }
+}

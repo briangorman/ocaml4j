@@ -1,0 +1,5 @@
+duplicate key: SQLState=23505 errorCode=23505
+missing table: SQLState=42S02
+caught: body failed
+statement closed: true
+connection still open
