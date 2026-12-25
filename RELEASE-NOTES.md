@@ -1,6 +1,6 @@
 # Release notes
 
-## 5.5.2-alpha-1 (unreleased)
+## 5.5.2-alpha-2
 
 The first public alpha of ocaml4j runs OCaml 5.5.2 on JDK 25 and supports calls in both directions
 between OCaml and Java.

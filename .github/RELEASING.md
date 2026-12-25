@@ -35,9 +35,9 @@ key and Central token out of the repository.
 ```sh
 git switch main
 git pull --ff-only
-python3 scripts/central.py check v5.5.2-alpha-1
-git tag -a v5.5.2-alpha-1 -m "ocaml4j 5.5.2-alpha-1"
-git push origin v5.5.2-alpha-1
+python3 scripts/central.py check v5.5.2-alpha-2
+git tag -a v5.5.2-alpha-2 -m "ocaml4j 5.5.2-alpha-2"
+git push origin v5.5.2-alpha-2
 ```
 
 Pushing the tag authorizes automatic publication. The release workflow checks

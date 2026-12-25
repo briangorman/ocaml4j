@@ -8,13 +8,13 @@ OCaml programs and tools, and the `ocamlj` project tool for Dune, opam, and Mave
 
 ## Quickstart
 
-With JDK 25 and `ocaml4j-sdk-5.5.2-alpha-1.jar`, you can compile and run OCaml files
+With JDK 25 and `ocaml4j-sdk-5.5.2-alpha-2.jar`, you can compile and run OCaml files
 and build libraries without installing OCaml, opam, Dune or Maven. The JAR contains
 the self-hosted JVM compiler, the compiled standard library and the bytecode interpreter.
 It extracts its tools under `~/.cache/ocaml4j/sdk/` on first use.
 
 ```sh
-sdk="$PWD/ocaml4j-sdk-5.5.2-alpha-1.jar"
+sdk="$PWD/ocaml4j-sdk-5.5.2-alpha-2.jar"
 printf 'let () = print_endline "Hello from OCaml"\n' > hello.ml
 java -jar "$sdk" run hello.ml
 ```
@@ -29,7 +29,7 @@ java -jar "$sdk" ocamlrun hello.byte
 ```
 
 The [source build](#build-from-source) produces the SDK locally. Its Maven coordinates are
-`org.ocaml4j:ocaml4j-sdk:5.5.2-alpha-1`.
+`org.ocaml4j:ocaml4j-sdk:5.5.2-alpha-2`.
 
 ### Dune applications
 
@@ -84,7 +84,7 @@ let () =
   Printf.printf "Hello from OCaml on Java %s\n" version
 ```
 
-The alpha release targets OCaml 5.5.2 and uses `org.ocaml4j:ocaml4j-maven-plugin:5.5.2-alpha-1`.
+The alpha release targets OCaml 5.5.2 and uses `org.ocaml4j:ocaml4j-maven-plugin:5.5.2-alpha-2`.
 After [building from source](#build-from-source), run these commands from the repository root
 to install the plugin and its dependencies locally, verify the example and run the jar.
 

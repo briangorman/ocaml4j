@@ -2,7 +2,7 @@
 
 [lock]
 ocaml = "5.5.2"
-runtime = "5.5.2-alpha-1"
+runtime = "5.5.2-alpha-2"
 
 [[maven]]
 coords = "io.netty:netty-codec-http:jar:4.1.115.Final"

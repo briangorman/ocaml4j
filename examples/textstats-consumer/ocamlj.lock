@@ -2,7 +2,7 @@
 
 [lock]
 ocaml = "5.5.2"
-runtime = "5.5.2-alpha-1"
+runtime = "5.5.2-alpha-2"
 platforms = ["linux-x86_64"]
 
 [[maven]]
