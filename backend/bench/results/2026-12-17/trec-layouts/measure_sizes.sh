@@ -8,7 +8,7 @@ cd "$root"
 source env.sh
 res=${OUT:-$(mktemp -d)}/sizes-$label
 rm -rf "$res"; mkdir -p "$res"
-core=core/target/ocaml4j-core-0.1.0-SNAPSHOT.jar
+core=core/target/ocaml4j-core-$(<core/target/classes/META-INF/ocaml4j/version).jar
 corecp=$(backend/corecp.sh)
 row() { printf '%s,%s,%s\n' "$label" "$1" "$2" | tee -a "$res/sizes.csv"; }
 row core_jar_bytes "$(stat -c %s $core)"

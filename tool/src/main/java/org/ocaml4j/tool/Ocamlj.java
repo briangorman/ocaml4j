@@ -86,7 +86,7 @@ public final class Ocamlj {
             case "test" -> test(Project.find(cwd));
             case "compiled" -> {
                 // a bytecode program built outside a project (ocamlfind, with -bin-annot), compiled and run
-                String sw = "ocamlj-" + Project.OCAML_VERSION;
+                String sw = System.getenv("OCAMLJ_OPAM_SWITCH");
                 int i = 0;
                 if (rest.length > 1 && rest[0].equals("--switch")) {
                     sw = rest[1];
@@ -108,8 +108,8 @@ public final class Ocamlj {
             case "uberjar" -> {
                 Project p = Project.find(cwd);
                 Deps d = build(p);
-                String report = Licenses.report(Licenses.collect(d.lock, p.opamSwitch),
-                        Licenses.nativeLibraries(d.lock, p.opamSwitch));
+                String report = Licenses.report(Licenses.collect(d.lock, p.toolchain),
+                        Licenses.nativeLibraries(d.lock, p.toolchain));
                 Path jar = Packager.uberJar(p, p.mainBytecode(), d.jars, report, d.lock, compiledOrNull(p, p.mainBytecode()));
                 Files.writeString(p.targetDir().resolve("licenses.txt"), report);
                 Log.info("wrote " + p.root.relativize(jar) + " (run: java -jar " + p.root.relativize(jar) + ")");
@@ -161,8 +161,8 @@ public final class Ocamlj {
             case "licenses" -> {
                 Project p = Project.find(cwd);
                 Deps d = deps(p, false);
-                System.out.print(Licenses.report(Licenses.collect(d.lock, p.opamSwitch),
-                        Licenses.nativeLibraries(d.lock, p.opamSwitch)));
+                System.out.print(Licenses.report(Licenses.collect(d.lock, p.toolchain),
+                        Licenses.nativeLibraries(d.lock, p.toolchain)));
                 yield 0;
             }
             default -> throw new ToolException("unknown command '" + cmd + "' (commands: " + String.join(", ", COMMANDS) + ")");
@@ -213,26 +213,13 @@ public final class Ocamlj {
                     && !r.coords().startsWith("org.graalvm.")).toList();
         }
         Log.phase("maven resolved");
-        Opam.ensureSwitch(p.opamSwitch);
-        Log.phase("opam switch");
         Map<String, String> wanted = new java.util.LinkedHashMap<>();
         if (lockMatches) {
             for (Lockfile.OpamEntry e : old.opam) wanted.put(e.name(), e.version());
         } else {
             wanted.putAll(p.opam);
         }
-        Map<String, String> installed = Opam.installed(p.opamSwitch);
-        boolean need = !installed.containsKey("dune");
-        for (var e : wanted.entrySet()) {
-            String have = installed.get(e.getKey());
-            String v = e.getValue();
-            if (have == null || !(v.equals("*") || v.equals("latest") || v.equals(have))) need = true;
-        }
-        if (need) {
-            Opam.install(p.opamSwitch, wanted);
-            installed = Opam.installed(p.opamSwitch);
-        }
-        Log.phase("opam packages");
+        Map<String, String> installed = p.toolchain.installed(wanted);
         List<Lockfile.OpamEntry> opam = new ArrayList<>();
         for (String name : wanted.keySet()) {
             String v = installed.get(name);
@@ -305,6 +292,10 @@ public final class Ocamlj {
         Deps d = deps(p, false);
         Path stubClasses = JavaStubs.compile(p, d.jars);
         if (stubClasses != null) d = new Deps(d.lock, concat(List.of(stubClasses), d.jars));
+        if (p.directLibrary) {
+            DirectLibrary.build(p);
+            return d;
+        }
         if (p.javaModule != null) JavaExport.prepare(p);
         boolean hasMain = definesExecutable(p.root.resolve(p.main));
         List<String> cmd = new ArrayList<>(List.of("dune", "build", "--root", "."));
@@ -313,7 +304,7 @@ public final class Ocamlj {
         if (p.javaClass != null) cmd.add(Library.exportsTarget());
         cmd.addAll(testTargets(p));
         Log.phase("dune");
-        int st = Exec.inherit(p.root, Opam.exec(p.opamSwitch, cmd), Library.duneEnvironment(p));
+        int st = Exec.inherit(p.root, p.toolchain.exec(cmd), Library.duneEnvironment(p));
         if (st != 0) throw new ToolException("build failed");
         Log.phase("dune done");
         if (!Files.exists(p.mainBytecode()) && (p.libraryName != null || p.javaClass != null)) {
@@ -402,7 +393,7 @@ public final class Ocamlj {
         cmd.addAll(at, p.jvmOptions);
         cmd.addAll(Arrays.asList(args));
         // C stub libraries of opam packages are found like ocamlrun finds them (M6).
-        String stublibs = Opam.stublibs(p.opamSwitch).toString();
+        String stublibs = p.toolchain.stublibs().toString();
         String existing = System.getenv("CAML_LD_LIBRARY_PATH");
         String path = existing == null || existing.isEmpty() ? stublibs : stublibs + ":" + existing;
         return Exec.inherit(p.root, cmd, Map.of("CAML_LD_LIBRARY_PATH", path));
@@ -421,9 +412,7 @@ public final class Ocamlj {
         } catch (ToolException e) {
             p = null;
         }
-        String tc = System.getenv("OCAMLJ_TOOLCHAIN");
-        Path toplevel = tc != null ? Path.of(tc, "libexec", "ocaml.byte")
-                : Opam.switchPrefix(p != null ? p.opamSwitch : "ocamlj-" + Project.OCAML_VERSION).resolve("bin/ocaml");
+        Path toplevel = (p == null ? Project.bare(cwd) : p).toolchain.toplevel();
         if (!Files.exists(toplevel)) throw new ToolException("no OCaml toplevel at " + toplevel);
         List<String> topArgs = new ArrayList<>();
         List<Path> jars = List.of();
@@ -431,7 +420,7 @@ public final class Ocamlj {
             Deps d = deps(p, false);
             jars = d.jars;
             String target = Generated.DIR + "/jvm/jvm.cma";
-            if (Exec.inherit(p.root, Opam.exec(p.opamSwitch, List.of("dune", "build", "--root", ".", target))) == 0) {
+            if (Exec.inherit(p.root, p.toolchain.exec(List.of("dune", "build", "--root", ".", target))) == 0) {
                 Path lib = p.buildDir().resolve(Generated.DIR).resolve("jvm");
                 topArgs.addAll(List.of("-I", lib.resolve(".jvm.objs/byte").toString(), lib.resolve("jvm.cma").toString()));
             }

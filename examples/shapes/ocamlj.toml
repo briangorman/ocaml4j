@@ -12,6 +12,3 @@ path = "src"
 [java]
 class  = "org.ocaml4j.examples.Shapes"
 module = "Shapes"
-
-[build]
-opam-switch = "ocamlj-compat"

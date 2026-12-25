@@ -8,6 +8,3 @@ main    = "src/main"
 
 [maven]
 "org.ocaml4j.examples:textstats" = "0.1.0-SNAPSHOT"
-
-[build]
-opam-switch = "ocamlj-compat"

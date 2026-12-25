@@ -77,7 +77,8 @@ final class Lsp {
         Exec.stdoutToStderr = true;
         Ocamlj.Deps d = Ocamlj.deps(p, false);
         // ocaml-lsp-server in the project's switch, installed on first use (as dune is)
-        if (Exec.capture(p.root, Opam.exec(p.opamSwitch, List.of("sh", "-c", "command -v ocamllsp"))).status() != 0) {
+        if (!p.toolchain.usesOpam()) throw new ToolException("ocamlj lsp requires an explicit opam switch (OCAMLJ_OPAM_SWITCH)");
+        if (Exec.capture(p.root, p.toolchain.exec(List.of("sh", "-c", "command -v ocamllsp"))).status() != 0) {
             Log.info("installing ocaml-lsp-server into opam switch " + p.opamSwitch + " (once, a few minutes)");
             if (Exec.inherit(null, List.of("opam", "install", "-y", "ocaml-lsp-server", "--switch=" + p.opamSwitch)) != 0) {
                 throw new ToolException("installing ocaml-lsp-server failed");
@@ -125,7 +126,7 @@ final class Lsp {
     }
 
     private int serve() throws IOException {
-        List<String> cmd = Opam.exec(p.opamSwitch, List.of("ocamllsp"));
+        List<String> cmd = p.toolchain.exec(List.of("ocamllsp"));
         ProcessBuilder b = new ProcessBuilder(cmd).directory(p.root.toFile())
                 .redirectError(ProcessBuilder.Redirect.INHERIT);
         b.environment().putAll(Library.duneEnvironment(p));
@@ -317,11 +318,11 @@ final class Lsp {
     private void buildBindings() {
         List<String> cmd = List.of("dune", "build", "--root", ".", Generated.DIR + "/jvm/jvm.cma",
                 Generated.DIR + "/bindings/jbind.cma", Generated.DIR + "/ppx/ocamlj_ppx.bc");
-        int st = Exec.inherit(p.root, Opam.exec(p.opamSwitch, cmd), Library.duneEnvironment(p));
+        int st = Exec.inherit(p.root, p.toolchain.exec(cmd), Library.duneEnvironment(p));
         if (st != 0) Log.info("lsp: building the bindings failed (status " + st + ")");
         // @check also writes the per-directory configuration merlin reads (flags, -pp, paths);
         // errors in the project's own code are the editor's business, not a failure here
-        Exec.inherit(p.root, Opam.exec(p.opamSwitch, List.of("dune", "build", "--root", ".", "@check")),
+        Exec.inherit(p.root, p.toolchain.exec(List.of("dune", "build", "--root", ".", "@check")),
                 Library.duneEnvironment(p));
     }
 

@@ -6,7 +6,7 @@
   <parent>
     <groupId>org.ocaml4j</groupId>
     <artifactId>ocaml4j-parent</artifactId>
-    <version>0.1.0-SNAPSHOT</version>
+    <version>5.5.2-alpha-1</version>
   </parent>
   <artifactId>ocaml4j-runtime</artifactId>
   <name>ocaml4j Bytecode Interpreter</name>
@@ -31,6 +31,16 @@
 
   <build>
     <plugins>
+      <plugin>
+        <groupId>org.apache.maven.plugins</groupId>
+        <artifactId>maven-javadoc-plugin</artifactId>
+        <version>3.11.2</version>
+        <configuration>
+          <additionalOptions>
+            <additionalOption>--add-exports=java.base/jdk.internal.vm=ALL-UNNAMED</additionalOption>
+          </additionalOptions>
+        </configuration>
+      </plugin>
       <plugin>
         <groupId>org.apache.maven.plugins</groupId>
         <artifactId>maven-compiler-plugin</artifactId>

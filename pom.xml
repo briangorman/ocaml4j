@@ -5,11 +5,25 @@
   <modelVersion>4.0.0</modelVersion>
   <groupId>org.ocaml4j</groupId>
   <artifactId>ocaml4j-parent</artifactId>
-  <version>0.1.0-SNAPSHOT</version>
+  <version>5.5.2-alpha-1</version>
   <packaging>pom</packaging>
 
   <name>ocaml4j</name>
   <description>OCaml compiler, bytecode interpreter and Java interoperability for the JVM.</description>
+
+  <url>https://ocaml4j.org/</url>
+  <developers>
+    <developer>
+      <id>briangorman</id>
+      <name>Brian Gorman</name>
+      <url>https://github.com/briangorman</url>
+    </developer>
+  </developers>
+  <scm>
+    <connection>scm:git:https://github.com/briangorman/ocaml4j.git</connection>
+    <developerConnection>scm:git:ssh://git@github.com/briangorman/ocaml4j.git</developerConnection>
+    <url>https://github.com/briangorman/ocaml4j</url>
+  </scm>
 
   <licenses>
     <license>
@@ -82,6 +96,44 @@
       </dependency>
     </dependencies>
   </dependencyManagement>
+
+  <profiles>
+    <profile>
+      <id>release</id>
+      <build>
+        <plugins>
+          <plugin>
+            <groupId>org.apache.maven.plugins</groupId>
+            <artifactId>maven-source-plugin</artifactId>
+            <version>3.3.1</version>
+            <executions>
+              <execution>
+                <id>sources</id>
+                <phase>package</phase>
+                <goals><goal>jar-no-fork</goal></goals>
+              </execution>
+            </executions>
+          </plugin>
+          <plugin>
+            <groupId>org.apache.maven.plugins</groupId>
+            <artifactId>maven-javadoc-plugin</artifactId>
+            <version>3.11.2</version>
+            <configuration>
+              <doclint>none</doclint>
+              <detectJavaApiLink>false</detectJavaApiLink>
+            </configuration>
+            <executions>
+              <execution>
+                <id>javadoc</id>
+                <phase>package</phase>
+                <goals><goal>jar</goal></goals>
+              </execution>
+            </executions>
+          </plugin>
+        </plugins>
+      </build>
+    </profile>
+  </profiles>
 
   <build>
     <plugins>

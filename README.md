@@ -4,25 +4,75 @@ ocaml4j runs OCaml 5.5.2 programs on JDK 25 and lets OCaml and Java call each ot
 It includes a compiler that produces JVM classes, a bytecode interpreter that runs existing
 OCaml programs and tools, and the `ocamlj` project tool for Dune, opam, and Maven dependencies.
 
-[Quickstart](#quickstart) · [Maven](#build-with-maven) · [Examples](#examples) · [Build from source](#build-from-source) · [Compatibility](#compatibility-and-performance)
+[Quickstart](#quickstart) · [Libraries](#build-a-library-without-dune) · [Maven](#build-with-maven) · [Examples](#examples) · [Build from source](#build-from-source) · [Compatibility](#compatibility-and-performance)
 
 ## Quickstart
 
-The host-specific SDK bundles both launchers, the compiled standard library and its JVM
-runtime. If you have a host SDK archive, install JDK 25, extract the archive, and add its `bin` directory
-to `PATH`. A single OCaml source file needs no opam packages.
+With JDK 25 and `ocaml4j-sdk-5.5.2-alpha-1.jar`, you can compile and run OCaml files
+and build libraries without installing OCaml, opam, Dune or Maven. The JAR contains
+the self-hosted JVM compiler, the compiled standard library and the bytecode interpreter.
+It extracts its tools under `~/.cache/ocaml4j/sdk/` on first use.
+
+```sh
+sdk="$PWD/ocaml4j-sdk-5.5.2-alpha-1.jar"
+printf 'let () = print_endline "Hello from OCaml"\n' > hello.ml
+java -jar "$sdk" run hello.ml
+```
+
+To keep the compiled classes in `hello/classes/`, or run OCaml bytecode instead, use
+
+```sh
+java -jar "$sdk" compile hello.ml -o hello
+java -jar "$sdk" run hello
+java -jar "$sdk" ocamlc hello.ml -o hello.byte
+java -jar "$sdk" ocamlrun hello.byte
+```
+
+The [source build](#build-from-source) produces the SDK locally. Its Maven coordinates are
+`org.ocaml4j:ocaml4j-sdk:5.5.2-alpha-1`.
+
+### Dune applications
+
+The optional host archive includes Dune, the C bridge and the `ocamlj` and `ocamljc`
+shell commands. Extract it and add its `bin` directory to `PATH`.
 
 ```sh
 export PATH="/path/to/extracted-ocaml4j-sdk/bin:$PATH"
-printf 'let () = print_endline "Hello from OCaml"\n' > hello.ml
-ocamljc hello.ml -o hello
-hello/run
+ocamlj new myapp && cd myapp
+ocamlj run
+ocamlj test
+ocamlj uberjar
+java -jar target/myapp-0.1.0-standalone.jar
 ```
 
-Projects also need opam and OCaml 5.5.2. The project tool can create its default switch and
-install Dune on first use. With an existing 5.5.2 switch, set `OCAMLJ_OPAM_SWITCH` to its name.
-`ocamlj ocamlc` uses OCaml 5.5.2 from `PATH` and builds its bytecode support in the SDK on first use.
-To generate an SDK archive locally, follow [Build from source](#build-from-source).
+## Build a library without Dune
+
+The SDK JAR supports a flat directory of OCaml modules. Set `sdk` to the absolute path
+of the JAR as in the quickstart. In an empty directory, create `src/arithmetic.ml` and `ocamlj.toml`:
+
+```sh
+mkdir src
+echo 'let twice n = n * 2' > src/arithmetic.ml
+cat > ocamlj.toml <<'EOF'
+[project]
+name = "example/arithmetic"
+
+[library]
+name = "arithmetic"
+
+[java]
+class = "example.Arithmetic"
+module = "Arithmetic"
+EOF
+java -jar "$sdk" lib
+```
+
+The build writes `target/arithmetic-0.1.0.jar` and its POM. The archive equivalent is `ocamlj lib`. Java callers can use
+`example.Arithmetic.twice(21)`. Omit the `[java]` section to package just the OCaml library.
+
+With no `dune-project` or `dune` file at the project root and no `dune` file in the library
+directory, `ocamlj` uses `ocamldep` to order the `.ml` and `.mli` files. Each file defines
+a top-level module. Dune wrapping, preprocessing, native stubs and custom rules require a Dune project.
 
 ## Build with Maven
 
@@ -34,7 +84,7 @@ let () =
   Printf.printf "Hello from OCaml on Java %s\n" version
 ```
 
-The checkout uses `org.ocaml4j:ocaml4j-maven-plugin:0.1.0-SNAPSHOT`.
+The alpha release targets OCaml 5.5.2 and uses `org.ocaml4j:ocaml4j-maven-plugin:5.5.2-alpha-1`.
 After [building from source](#build-from-source), run these commands from the repository root
 to install the plugin and its dependencies locally, verify the example and run the jar.
 
@@ -142,9 +192,24 @@ scripts run on the system's Bash 3.2. `scripts/capped.sh` cannot cap memory with
 limits the JVM heap and wall-clock time instead. The examples' service tests use podman, or docker
 where podman is not installed (`OCAMLJ_CONTAINER` chooses).
 
-`scripts/package-sdk.py` packages this build for the host platform and prints the resulting
-archive path. Use `--version` to label the archive. `tests/sdk-smoke.sh ARCHIVE` tests an
-extracted installation, including a Java application that calls an exported OCaml function.
+To build the SDK, keep the OCaml 5.5.2 switch on `PATH`. The release build uses the
+native compiler for the first stage. The resulting JVM compiler then compiles itself.
+
+```sh
+backend/selfhost.sh --release
+sdk=$(scripts/package-sdk.py)
+tests/sdk-smoke.sh "$sdk"
+```
+
+The script writes an executable JAR to `target/release/`. With the same inputs,
+`mvn -f sdk/pom.xml package` builds the standalone Maven module. If you skipped
+the bootstrap, supply the OCaml source directory containing `LICENSE` with
+`--ocaml-source DIR` or `-Docaml.sources=/absolute/path` respectively.
+
+Use `--archive` for shell launchers or `--with-dune` for a host archive with Dune and
+the native bridge. `--toolchain DIR` accepts the output of `scripts/build-jvm-toolchain.sh DIR`.
+For Maven applications using C stubs, add the matching `ocaml4j-core` classifier
+(`capi-linux-x86_64`, `capi-linux-aarch64` or `capi-macos-aarch64`) alongside the core JAR.
 
 `mvn verify` runs the standard test suite. `-Pcompile-immediately` runs every interpreted
 OCaml function through Truffle's compiler on first call, and `-Pinterpreter-only` disables
@@ -163,7 +228,7 @@ elsewhere. [Resource caps](scripts/capped.sh)
 ocamlj new myapp && cd myapp     # ocamlj.toml, dune-project, src/, test/
 # add Maven and opam dependencies to ocamlj.toml:
 #   [maven]  "com.h2database:h2" = "2.3.232"
-#   [opam]   yojson = "*"
+#   [opam]   yojson = "*"    # requires a selected opam switch
 ocamlj run                           # resolve deps (writes ocamlj.lock), dune build, run
 ocamlj test                          # run the project tests
 ocamlj uberjar                       # target/myapp-0.1.0-standalone.jar, runs with java -jar
@@ -237,7 +302,7 @@ compiled backend the jar carries the program as classes, loaded in a class loade
 several OCaml libraries can share a JVM), and depends only on `ocaml4j-core`; OCaml exceptions
 arrive as `org.ocaml4j.api.OCamlError`.
 
-**Editors.** `ocamlj lsp` is a language server for any LSP editor: ocaml-lsp (installed into the
+**Editors.** Select an opam switch for editor support. `ocamlj lsp` is a language server for any LSP editor: ocaml-lsp (installed into the
 project's switch on first use) plus Java. Completing `Java.Util.Concurrent.` offers the class
 path's packages and classes with their Javadoc; once a class is mentioned, its bindings are
 generated from the unsaved text and its members complete and type-check; `obj#!` completes the
@@ -247,11 +312,15 @@ project directory, for example Emacs eglot:
 `vim.lsp.start({ name = "ocamlj", cmd = { "ocamlj", "lsp" }, root_dir = vim.fs.root(0, "ocamlj.toml") })`.
 `tests/lsp/run.py` plays a scripted editor session against it.
 
-The first `deps` creates the opam switch `ocamlj-5.5.2` (once, a few minutes) without changing
-your current switch. Source files use the `Jvm` module like any dune library, so merlin and
-ocaml-lsp work. `ocamlj run`/`test` find C stub libraries in the project's opam switch, and
-`jar`/`uberjar` bundle them (with checksums from `ocamlj.lock`); the C libraries they link
-against stay system dependencies. See [`examples/`](examples/).
+**Optional opam packages.** To use external packages in `[opam]`, select a switch with
+`OCAMLJ_OPAM_SWITCH` or `opam-switch` under `[build]`. The project tool creates the selected
+switch if needed and installs Dune and the requested packages. This leaves your current switch
+unchanged. Without a switch, the SDK uses its bundled tools and a source checkout uses OCaml
+and Dune from `PATH`. Maven dependencies work in either mode.
+
+`ocamlj run` and `test` search the selected toolchain for C stubs. The jar commands bundle
+these libraries with checksums from `ocamlj.lock`. Native libraries they link against remain
+system dependencies. See [examples](examples/).
 
 ## Single programs
 

@@ -26,12 +26,23 @@ rm -rf "$out"; mkdir -p "$out"/{bin,libexec,lib,stublibs} "$work"
 for p in dune menhir; do
   [[ -d "$work/$p" ]] || oexec opam source "$p" --dir "$work/$p" >/dev/null
 done
-grep -q '(modes byte exe)' "$work/dune/bin/dune" \
-  || sed -i 's/^ (root_module root)/ (modes byte exe)\n (root_module root)/' "$work/dune/bin/dune"
+# Add bytecode mode once, using the same edit on macOS and Linux.
+enable_bytecode() {
+  python3 - "$1" "$2" <<'PYTHON'
+from pathlib import Path
+import sys
+path, field = Path(sys.argv[1]), sys.argv[2]
+text = path.read_text()
+if "(modes byte exe)" not in text:
+    if field not in text:
+        sys.exit(f"cannot locate {field} in {path}")
+    path.write_text(text.replace(field, field + "\n (modes byte exe)", 1))
+PYTHON
+}
+enable_bytecode "$work/dune/bin/dune" '(root_module root)'
 (cd "$work/dune" && cap opam exec --switch="$sw" -- dune build --profile release bin/main.bc)
 cp "$work/dune/_build/default/bin/main.bc" "$out/libexec/dune.bc"
-grep -q '(modes byte exe)' "$work/menhir/executable/stage2/dune" \
-  || sed -i '0,/  (name main)/s//  (name main)\n  (modes byte exe)/' "$work/menhir/executable/stage2/dune"
+enable_bytecode "$work/menhir/executable/stage2/dune" '(name main)'
 (cd "$work/menhir" && cap opam exec --switch="$sw" -- dune build --profile release executable/stage2/main.bc)
 cp "$work/menhir/_build/default/executable/stage2/main.bc" "$out/libexec/menhir.bc"
 
@@ -46,6 +57,10 @@ for prog in "$out/libexec/dune.bc" "$out/libexec/menhir.bc"; do
   done
 done
 
+mkdir -p "$out/licenses"
+cp "$work/dune/LICENSE.md" "$out/licenses/Dune.md"
+cp "$work/menhir"/LICENSE* "$out/licenses/"
+
 # 2. the compiler's own bytecode tools and the standard library
 for t in ocamlc ocamldep ocamllex ocamlobjinfo; do cp "$prefix/bin/$t.byte" "$out/libexec/"; done
 cp "$prefix/bin/ocaml" "$out/libexec/ocaml.byte"   # the toplevel (a bytecode program)
@@ -59,60 +74,16 @@ for d in $(oexec ocamlfind query -recursive $PACKAGES); do
   cp -r "$prefix/lib/$top" "$out/lib/$top"
 done
 
-# 4. wrappers
-cat > "$out/bin/env.sh" <<'EOF'
-# Sourced by the toolchain wrappers: where the toolchain and ocaml4j are.
-tc="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
-ocamlj="${OCAMLJ:-$(command -v ocamlj || true)}"
-[[ -n "$ocamlj" ]] || { echo "toolchain: set OCAMLJ to ocaml4j's bin/ocamlj" >&2; exit 2; }
-export OCAMLLIB="$tc/lib/ocaml" OCAMLPATH="$tc/lib:$tc/lib/ocaml" CAML_LD_LIBRARY_PATH="$tc/stublibs:$tc/lib/ocaml/stublibs"
-# each tool run is its own JVM: keep heaps modest (override with OCAMLJ_HEAP)
-export OCAMLJ_HEAP="${OCAMLJ_HEAP:-1500m}"
-EOF
-for t in ocamldep ocamllex ocamlobjinfo ocaml; do
-  cat > "$out/bin/$t" <<EOF
-#!/usr/bin/env bash
-source "\$(dirname "\${BASH_SOURCE[0]}")/env.sh"
-exec "\$ocamlj" "\$tc/libexec/$t.byte" "\$@"
-EOF
-done
-cat > "$out/bin/ocamlc" <<'EOF'
-#!/usr/bin/env bash
-# ocamlc.byte on ocaml4j. Linked executables start with #!ocamlj (-use-runtime), so they run on
-# the JVM too; -custom and -output-complete-exe (which need a C toolchain) are replaced by it.
-source "$(dirname "${BASH_SOURCE[0]}")/env.sh"
-args=(); link=1
-for a in "$@"; do
-  case "$a" in
-    -c|-a|-i|-pack|-config|-where|-version|-vnum|-output-obj|-output-complete-obj|-config-var|-just-print) link=0 ;;
-  esac
-done
-for a in "$@"; do
-  case "$a" in
-    -custom|-output-complete-exe) ;;  # dropped: the runtime is ocamlj
-    *) args+=("$a") ;;
-  esac
-done
-if [[ $link == 1 && $# -gt 0 ]]; then args=(-use-runtime "$ocamlj" "${args[@]}"); fi
-exec "$ocamlj" "$tc/libexec/ocamlc.byte" "${args[@]}"
-EOF
-cat > "$out/bin/menhir" <<'EOF'
-#!/usr/bin/env bash
-source "$(dirname "${BASH_SOURCE[0]}")/env.sh"
-exec "$ocamlj" "$tc/libexec/menhir.bc" "$@"
-EOF
-cat > "$out/bin/dune" <<'EOF'
-#!/usr/bin/env bash
-# dune (bytecode) on ocaml4j, with this toolchain first in PATH. Jobs default to 2: every
-# compiler invocation is a JVM.
-source "$(dirname "${BASH_SOURCE[0]}")/env.sh"
-export PATH="$tc/bin:$PATH"
-case "${1:-}" in
-  build|exec|runtest|test|install) jobs=(-j "${DUNE_JOBS:-2}") ;;
-  *) jobs=() ;;
-esac
-OCAMLJ_HEAP="${OCAMLJ_DUNE_HEAP:-3g}" exec "$ocamlj" "$tc/libexec/dune.bc" "$@" "${jobs[@]}"
-EOF
-chmod +x "$out"/bin/*
+# Record only packages represented in this bundle. Consumers have no switch to query.
+opam list --switch="$sw" --installed --short --color=never --columns=name,version,license: --separator='|' |
+  awk -F ' *[|] *' 'BEGIN {OFS="|"} {print $1, $2, $3}' |
+  while IFS='|' read -r name version license; do
+    if [[ -d "$out/lib/$name" ]]; then
+      printf '%s|%s|%s\n' "$name" "$version" "$license"
+    fi
+  done > "$out/packages.txt"
+
+# Share the relocatable tool wrappers with the smaller platform SDK.
+"$here/toolchain-wrappers.sh" "$out"
 du -sh "$out" | cut -f1
 echo "toolchain: $out (put $out/bin first in PATH; OCAMLJ=<ocaml4j>/bin/ocamlj)"

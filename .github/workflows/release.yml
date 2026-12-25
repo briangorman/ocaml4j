@@ -1,0 +1,101 @@
+name: Release
+
+on:
+  push:
+    tags: ['v[0-9]*']
+
+permissions:
+  contents: read
+
+concurrency:
+  group: release-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  version:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - name: Require a main commit and matching release versions
+        run: |
+          git merge-base --is-ancestor HEAD origin/main
+          python3 scripts/central.py check "$GITHUB_REF_NAME"
+
+  verify:
+    needs: version
+    uses: ./.github/workflows/ci.yml
+
+  central:
+    needs: verify
+    environment: maven-central
+    runs-on: ubuntu-latest
+    timeout-minutes: 65
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: actions/download-artifact@v8
+        with:
+          name: maven-jars
+          path: target/modules
+      - uses: actions/download-artifact@v8
+        with:
+          pattern: bridge-*
+          merge-multiple: true
+          path: target/bridges
+      - uses: actions/download-artifact@v8
+        with:
+          name: ocaml4j-sdk
+          path: target/verified
+      - name: Assemble and verify the Central repository layout
+        run: python3 scripts/central.py stage "$GITHUB_REF_NAME"
+      - name: Sign artifacts
+        env:
+          GPG_PRIVATE_KEY: ${{ secrets.GPG_PRIVATE_KEY }}
+          GPG_PASSPHRASE: ${{ secrets.GPG_PASSPHRASE }}
+        run: |
+          set -euo pipefail
+          export GNUPGHOME="$(mktemp -d)"
+          trap 'gpgconf --kill gpg-agent; rm -rf "$GNUPGHOME"' EXIT
+          printf '%s' "${GPG_PRIVATE_KEY:?Missing GPG_PRIVATE_KEY}" | gpg --batch --import
+          unset GPG_PRIVATE_KEY
+          find target/central -type f \( -name '*.jar' -o -name '*.pom' \) -print0 |
+            while IFS= read -r -d '' file; do
+              printf '%s\n' "$GPG_PASSPHRASE" | gpg --batch --pinentry-mode loopback --passphrase-fd 0 --armor --detach-sign "$file"
+              gpg --batch --verify "$file.asc" "$file"
+            done
+      - name: Publish the signed bundle and wait for Maven Central
+        env:
+          CENTRAL_USERNAME: ${{ secrets.CENTRAL_USERNAME }}
+          CENTRAL_PASSWORD: ${{ secrets.CENTRAL_PASSWORD }}
+        run: python3 scripts/central.py publish "$GITHUB_REF_NAME"
+
+  github:
+    needs: central
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v8
+        with:
+          pattern: ocaml4j-sdk*
+          merge-multiple: true
+          path: assets
+      - name: Publish SDK downloads and checksums
+        working-directory: assets
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          version=${GITHUB_REF_NAME#v}
+          sha256sum "ocaml4j-sdk-$version.jar" "ocaml4j-sdk-$version-linux-x86_64.tar.gz" > SHA256SUMS
+          flags=()
+          if [[ "$version" == *-* ]]; then flags+=(--prerelease); fi
+          gh release create "$GITHUB_REF_NAME" --repo "$GITHUB_REPOSITORY" --verify-tag \
+            --title "ocaml4j $version" "${flags[@]}" --generate-notes \
+            --notes "JDK 25 SDK: org.ocaml4j:ocaml4j-sdk:$version. [Getting started](https://ocaml4j.org/getting-started.html)" \
+            *.jar *.tar.gz SHA256SUMS

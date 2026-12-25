@@ -24,6 +24,7 @@ public final class Project {
     public final Map<String, String> maven;
     public final Map<String, String> opam;
     public final String opamSwitch;
+    final Toolchain toolchain;
     public final String cLibs;
     /** [build] backend: "compiled" (ocamljc) or "interpreter" (the .bc on Truffle). */
     public String backend = "compiled";
@@ -32,6 +33,7 @@ public final class Project {
     public final org.ocaml4j.tool.bindgen.Bindgen.Config bindgen;
     /** [library]: a dune library published by `ocamlj lib` for other OCaml projects (M10), or null. */
     public String libraryName;
+    boolean directLibrary;
     public String libraryPath = "src";
     /** [java]: the Java facade class and the OCaml functions it exports (M10), or null. */
     public String javaClass;
@@ -46,7 +48,7 @@ public final class Project {
 
     /** A directory that is not an ocamlj project (ocamlj repl outside a project). */
     static Project bare(Path dir) {
-        return bare(dir, "ocamlj-" + OCAML_VERSION);
+        return bare(dir, System.getenv("OCAMLJ_OPAM_SWITCH"));
     }
 
     /** A directory that is not a project, with packages from this opam switch (ocamlj compiled). */
@@ -67,7 +69,8 @@ public final class Project {
         this.main = main;
         this.maven = maven;
         this.opam = opam;
-        this.opamSwitch = opamSwitch;
+        this.opamSwitch = opamSwitch != null ? opamSwitch : "ocamlj-" + OCAML_VERSION;
+        this.toolchain = new Toolchain(opamSwitch);
         this.cLibs = cLibs;
         this.cLibsOverrides = new LinkedHashMap<>();
         this.bindgen = bindgen;
@@ -92,7 +95,7 @@ public final class Project {
         String artifact = slash < 0 ? name : name.substring(slash + 1);
         String version = toml.getString("project.version", () -> "0.1.0");
         String main = toml.getString("project.main", () -> "src/main");
-        String sw = toml.getString("build.opam-switch", () -> "ocamlj-" + OCAML_VERSION);
+        String sw = toml.getString("build.opam-switch");
         // OCAMLJ_OPAM_SWITCH overrides it (CI, or building with another switch)
         String envSwitch = System.getenv("OCAMLJ_OPAM_SWITCH");
         if (envSwitch != null && !envSwitch.isBlank()) sw = envSwitch;
@@ -111,6 +114,8 @@ public final class Project {
         }
         p.libraryName = toml.getString("library.name");
         p.libraryPath = toml.getString("library.path", () -> "src");
+        p.directLibrary = p.libraryName != null && !Files.exists(root.resolve("dune-project"))
+                && !Files.exists(root.resolve("dune")) && !Files.exists(root.resolve(p.libraryPath).resolve("dune"));
         p.javaClass = toml.getString("java.class");
         p.javaModule = toml.getString("java.module");
         TomlTable exports = toml.getTable("java.exports");
@@ -168,7 +173,7 @@ public final class Project {
     }
 
     public Path buildDir() {
-        return root.resolve("_build/default");
+        return directLibrary ? targetDir().resolve("ocaml4j-direct") : root.resolve("_build/default");
     }
 
     public Path mainBytecode() {

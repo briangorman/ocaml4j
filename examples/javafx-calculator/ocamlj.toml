@@ -12,6 +12,3 @@ main    = "src/main"
 
 [bindgen]
 nullable = ["java.lang.System.setProperty"]   # returns the previous value, usually null
-
-[build]
-opam-switch = "ocamlj-compat"

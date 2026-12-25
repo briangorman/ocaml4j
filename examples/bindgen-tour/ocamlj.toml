@@ -6,6 +6,3 @@ main    = "test/test_tour"
 
 [bindgen]
 nullable = ["java.lang.System.getenv"]
-
-[build]
-opam-switch = "ocamlj-compat"

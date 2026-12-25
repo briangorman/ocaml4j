@@ -6,7 +6,7 @@
   <parent>
     <groupId>org.ocaml4j</groupId>
     <artifactId>ocaml4j-parent</artifactId>
-    <version>0.1.0-SNAPSHOT</version>
+    <version>5.5.2-alpha-1</version>
   </parent>
   <artifactId>ocaml4j-core</artifactId>
   <name>ocaml4j Runtime Core</name>
@@ -17,7 +17,21 @@
     <maven.compiler.release combine.self="override"></maven.compiler.release>
     <maven.compiler.source>25</maven.compiler.source>
     <maven.compiler.target>25</maven.compiler.target>
+    <capi.platform>linux-x86_64</capi.platform>
   </properties>
+
+  <profiles>
+    <profile>
+      <id>linux-arm64</id>
+      <activation><os><name>Linux</name><arch>aarch64</arch></os></activation>
+      <properties><capi.platform>linux-aarch64</capi.platform></properties>
+    </profile>
+    <profile>
+      <id>macos-arm64</id>
+      <activation><os><family>mac</family></os></activation>
+      <properties><capi.platform>macos-aarch64</capi.platform></properties>
+    </profile>
+  </profiles>
 
   <dependencies>
     <dependency>
@@ -41,7 +55,43 @@
       </resource>
     </resources>
     <plugins>
-      <!-- The C API bridge library (capi/), built against the OCaml 5.5.2 headers and shipped in this jar. -->
+      <plugin>
+        <groupId>org.apache.maven.plugins</groupId>
+        <artifactId>maven-javadoc-plugin</artifactId>
+        <version>3.11.2</version>
+        <configuration>
+          <additionalOptions>
+            <additionalOption>--add-exports=java.base/jdk.internal.vm=ALL-UNNAMED</additionalOption>
+          </additionalOptions>
+        </configuration>
+      </plugin>
+      <!-- Attach the host bridge separately. The unclassified core contains only Java. -->
+      <plugin>
+        <groupId>org.apache.maven.plugins</groupId>
+        <artifactId>maven-jar-plugin</artifactId>
+        <version>3.4.1</version>
+        <executions>
+          <execution>
+            <id>default-jar</id>
+            <configuration>
+              <excludes><exclude>org/ocaml4j/capi/*/**</exclude></excludes>
+            </configuration>
+          </execution>
+          <execution>
+            <id>capi-jar</id>
+            <phase>package</phase>
+            <goals><goal>jar</goal></goals>
+            <configuration>
+              <classifier>capi-${capi.platform}</classifier>
+              <includes>
+                <include>org/ocaml4j/capi/${capi.platform}/libocaml4j_capi.*</include>
+                <include>META-INF/LICENSE</include>
+                <include>META-INF/NOTICE</include>
+              </includes>
+            </configuration>
+          </execution>
+        </executions>
+      </plugin>
       <plugin>
         <groupId>org.apache.maven.plugins</groupId>
         <artifactId>maven-antrun-plugin</artifactId>

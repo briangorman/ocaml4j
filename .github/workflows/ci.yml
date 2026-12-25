@@ -12,6 +12,7 @@ on:
   schedule:
     - cron: '0 6 * * 0'
   workflow_dispatch:
+  workflow_call:
 
 # a newer push to the same branch or pull request cancels the older run
 concurrency:
@@ -43,7 +44,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        os: ${{ fromJSON((github.event_name == 'schedule' || github.event_name == 'workflow_dispatch') && '["ubuntu-latest", "ubuntu-24.04-arm", "macos-15"]' || '["ubuntu-latest", "ubuntu-24.04-arm"]') }}
+        os: ${{ fromJSON((github.ref_type == 'tag' || github.event_name == 'schedule' || github.event_name == 'workflow_dispatch') && '["ubuntu-latest", "ubuntu-24.04-arm", "macos-15"]' || '["ubuntu-latest", "ubuntu-24.04-arm"]') }}
     runs-on: ${{ matrix.os }}
     timeout-minutes: 90
     steps:
@@ -103,6 +104,13 @@ jobs:
           export OCAMLJ_OPAM_SWITCH="$(opam switch show)"
           scripts/capped.sh -m 6G -t 4800 opam exec -- mvn -B verify -Pcompile-immediately
 
+      - name: Collect the native bridge for this platform
+        if: github.ref_type == 'tag'
+        uses: actions/upload-artifact@v7
+        with:
+          name: bridge-${{ matrix.os }}
+          path: core/target/ocaml4j-core-*-capi-*.jar
+          if-no-files-found: error
       - name: Upload test reports
         if: always()
         uses: actions/upload-artifact@v7
@@ -196,13 +204,64 @@ jobs:
           path: |
             tests/target/testsuite-jvm-*.txt
             tests/target/surefire-reports/
-      - name: Package and test an isolated SDK installation
+      - name: Self-host the compiler and package the SDK
         run: |
-          export OCAMLJ_OPAM_SWITCH="$(opam switch show)"
-          archive=$(scripts/package-sdk.py --ocaml-source "$OCAML_SOURCES")
-          opam exec -- tests/sdk-smoke.sh "$archive"
+          eval "$(opam env)"
+          backend/selfhost.sh --release
+          if [[ "$GITHUB_REF_TYPE" == tag ]]; then
+            scripts/capped.sh -m 6G -t 1200 mvn -B -Prelease -DskipTests -pl '!tests' package
+            scripts/capped.sh -m 6G -t 600 mvn -B -Prelease -DskipTests -f sdk/pom.xml -Docaml.sources="$OCAML_SOURCES" package
+            mkdir -p target/release
+            cp "sdk/target/ocaml4j-sdk-${GITHUB_REF_NAME#v}.jar" target/release/
+          else
+            scripts/package-sdk.py --ocaml-source "$OCAML_SOURCES"
+          fi
+          archive=$(scripts/package-sdk.py --with-dune --ocaml-source "$OCAML_SOURCES")
+          tests/sdk-smoke.sh "$archive"
+      - name: Stage Maven artifacts
+        if: github.ref_type == 'tag'
+        uses: actions/upload-artifact@v7
+        with:
+          name: maven-jars
+          path: |
+            core/target/ocaml4j-core-*.jar
+            runtime/target/ocaml4j-runtime-*.jar
+            launcher/target/ocaml4j-launcher-*.jar
+            tool/target/ocaml4j-tool-*.jar
+            ocaml4j/target/ocaml4j-support-*.jar
+            maven-plugin/target/ocaml4j-maven-plugin-*.jar
+            sdk/target/ocaml4j-sdk-*.jar
+          if-no-files-found: error
+      - uses: actions/upload-artifact@v7
+        with:
+          name: ocaml4j-sdk
+          path: target/release/ocaml4j-sdk-*.jar
+          if-no-files-found: error
       - uses: actions/upload-artifact@v7
         with:
           name: ocaml4j-sdk-linux-x86_64
           path: target/release/ocaml4j-sdk-*.tar.gz
           if-no-files-found: error
+
+  portable-sdk:
+    needs: compiled-sdk
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, macos-latest]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: graalvm/setup-graalvm@v1
+        with:
+          java-version: '25'
+          distribution: graalvm-community
+      - uses: actions/download-artifact@v8
+        with:
+          name: ocaml4j-sdk
+          path: target/release
+      - name: Compile, interpret and call OCaml from Java with the same SDK JAR
+        run: tests/sdk-smoke.sh target/release/ocaml4j-sdk-*.jar

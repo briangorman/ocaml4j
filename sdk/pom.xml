@@ -1,0 +1,52 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<project xmlns="http://maven.apache.org/POM/4.0.0">
+  <modelVersion>4.0.0</modelVersion>
+  <parent>
+    <groupId>org.ocaml4j</groupId>
+    <artifactId>ocaml4j-parent</artifactId>
+    <version>5.5.2-alpha-1</version>
+  </parent>
+  <artifactId>ocaml4j-sdk</artifactId>
+  <name>ocaml4j SDK</name>
+  <description>Self-hosted OCaml compiler, bytecode interpreter and library builder for JDK 25.</description>
+  <!-- Built separately after the runtime reactor and the release build of the compiler. -->
+  <properties>
+    <ocaml.sources>${project.basedir}/../toolchain/target/build/ocaml-5.5.2</ocaml.sources>
+  </properties>
+  <build>
+    <plugins>
+      <plugin>
+        <groupId>org.apache.maven.plugins</groupId>
+        <artifactId>maven-antrun-plugin</artifactId>
+        <version>3.1.0</version>
+        <executions>
+          <execution>
+            <id>stage-jvm-sdk</id>
+            <phase>generate-resources</phase>
+            <goals><goal>run</goal></goals>
+            <configuration>
+              <target>
+                <delete dir="${project.build.outputDirectory}/sdk"/>
+                <exec executable="python3" failonerror="true">
+                  <arg value="${project.basedir}/../scripts/package-sdk.py"/>
+                  <arg value="--ocaml-source"/>
+                  <arg value="${ocaml.sources}"/>
+                  <arg value="--payload"/>
+                  <arg value="${project.build.outputDirectory}"/>
+                </exec>
+              </target>
+            </configuration>
+          </execution>
+        </executions>
+      </plugin>
+      <plugin>
+        <groupId>org.apache.maven.plugins</groupId>
+        <artifactId>maven-jar-plugin</artifactId>
+        <version>3.4.1</version>
+        <configuration>
+          <archive><manifest><mainClass>org.ocaml4j.sdk.Sdk</mainClass></manifest></archive>
+        </configuration>
+      </plugin>
+    </plugins>
+  </build>
+</project>

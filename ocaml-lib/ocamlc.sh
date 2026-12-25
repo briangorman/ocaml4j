@@ -11,14 +11,15 @@ self="$(readlink -f "${BASH_SOURCE[0]}")"
 root="$(cd "$(dirname "$self")/.." && pwd)"  # ocaml-lib/..
 lib="$root/ocaml-lib/_build"
 
+tc=${OCAMLJ_TOOLCHAIN:-$root/toolchain}
+if [[ -z "${OCAMLJ_OCAMLC:-}" && -x "$tc/bin/ocamlc" && -f "$lib/jvm.cma" ]]; then
+  export OCAMLJ="$root/bin/ocamlj"
+  exec "$tc/bin/ocamlc" -I "$lib" jvm.cma "$@"
+fi
 ocamlc=(${OCAMLJ_OCAMLC:-ocamlc})
 if ! "${ocamlc[@]}" -version 2>/dev/null | grep -q '^5\.5\.'; then
-  if command -v opam >/dev/null && opam switch list -s 2>/dev/null | grep -qx '5.5.2'; then
-    ocamlc=(opam exec --switch=5.5.2 -- ocamlc)
-  else
-    echo "ocamlj ocamlc: OCaml 5.5 ocamlc not found (found: $("${ocamlc[@]}" -version 2>/dev/null || echo none))" >&2
-    exit 2
-  fi
+  echo "ocamlj ocamlc: OCaml 5.5 ocamlc not found; use the SDK or set OCAMLJ_OCAMLC" >&2
+  exit 2
 fi
 # rebuilt when its source changes or another compiler release would read it (.cmi files are
 # specific to an OCaml release)

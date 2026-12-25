@@ -1,28 +1,30 @@
 <!-- title: Getting started -->
-<p class="lead">Install a JDK, put ocaml4j on your <code>PATH</code>, and compile a first program.
-Projects with Maven and opam dependencies also need opam.</p>
+<p class="lead">Run the self-hosted OCaml compiler and bytecode interpreter with JDK 25.
+The SDK JAR supports single programs and <a href="projects.html#libraries-without-dune">libraries without Dune</a>.</p>
 
 <h2>Requirements</h2>
 <ul>
   <li><strong>JDK 25.</strong> GraalVM CE 25 is recommended. Its Graal compiler JIT-compiles the
   bytecode interpreter's hot paths. Compiled programs also run on stock OpenJDK (HotSpot).</li>
-  <li><strong>Linux or macOS</strong>, x86-64 or AArch64. Linux x86-64 is the most tested.</li>
-  <li><strong>For projects:</strong> opam and OCaml 5.5.2. The project tool can create its own
-  switch and install Dune on first use.</li>
+  <li><strong>Linux</strong> on x86-64 or AArch64, or <strong>macOS</strong> on Apple silicon. Linux x86-64 is the most tested.</li>
+  <li>For external opam packages and editor support, select an opam switch.
+  Projects using only the SDK and Maven libraries need no opam installation.</li>
 </ul>
 
 <h2>Install the SDK</h2>
-<p>The host-specific SDK archive bundles both launchers, the compiled standard library and the
-JVM runtime. Extract it and add its <code>bin</code> directory to <code>PATH</code>. A single
-OCaml file needs nothing else:</p>
-<pre><code>export PATH="/path/to/extracted-ocaml4j-sdk/bin:$PATH"
+<p>Use the executable JAR for <code>org.ocaml4j:ocaml4j-sdk:5.5.2-alpha-1</code>.
+It extracts its tools to <code>~/.cache/ocaml4j/sdk/</code> on first use.</p>
+<pre><code>sdk="$PWD/ocaml4j-sdk-5.5.2-alpha-1.jar"
 printf 'let () = print_endline "Hello from OCaml"\n' &gt; hello.ml
-ocamljc hello.ml -o hello
-hello/run</code></pre>
-<p><code>ocamljc</code> writes JVM classes into <code>hello/</code> along with a
-<code>run</code> script. To produce an SDK archive yourself, build from source (below) and run
-<code>scripts/package-sdk.py</code>. <code>tests/sdk-smoke.sh ARCHIVE</code> tests an extracted
-installation.</p>
+java -jar "$sdk" run hello.ml
+java -jar "$sdk" compile hello.ml -o hello
+java -jar "$sdk" run hello</code></pre>
+<p>The compiler writes JVM classes to <code>hello/classes/</code>. To compile and interpret OCaml bytecode, use</p>
+<pre><code>java -jar "$sdk" ocamlc hello.ml -o hello.byte
+java -jar "$sdk" ocamlrun hello.byte</code></pre>
+<p>The optional host archive includes Dune and the native C bridge.
+For the <code>ocamlj</code> and <code>ocamljc</code> commands, extract the archive and add
+its <code>bin</code> directory to <code>PATH</code>.</p>
 
 <h2>Build from source</h2>
 <p>You need JDK 25, Maven 3.9, Python 3, GNU make, Bash, <code>patch</code>, and an opam switch
@@ -32,7 +34,12 @@ scripts/capped.sh -m 6G -t 1200 mvn -DskipTests package     <span class="c"># ru
 bin/ocamlj toolchain bootstrap                                <span class="c"># OCaml's tools, built on the JVM</span>
 (cd backend &amp;&amp; ../scripts/capped.sh -m 4G -t 600 opam exec -- dune build)   <span class="c"># ocamljc</span>
 backend/jstd.sh                                               <span class="c"># the compiled standard library</span>
+backend/selfhost.sh --release
+sdk=$(scripts/package-sdk.py)
+tests/sdk-smoke.sh "$sdk"
 export PATH="$PWD/bin:$PATH"</code></pre>
+<p>Use <code>scripts/package-sdk.py --archive</code> for shell commands or
+<code>scripts/package-sdk.py --with-dune</code> for the host archive.</p>
 <p><code>scripts/capped.sh</code> runs a command with a memory cap and a timeout. The
 repository runs every build and test through it. See
 <a href="development.html#resource-safety">resource safety</a>.</p>
@@ -42,6 +49,7 @@ then builds the compiler with it. See <a href="toolchain.html">Bootstrap and
 self-hosting</a>.</p>
 
 <h2>A first project</h2>
+<p>This example uses the Dune archive or a source checkout with Dune.</p>
 <pre><code>ocamlj new myapp &amp;&amp; cd myapp
 ocamlj run          <span class="c"># resolve deps, write ocamlj.lock, dune build, compile, run</span>
 ocamlj test         <span class="c"># run every test executable under test/</span>
@@ -55,17 +63,17 @@ calls Java:</p>
   <span class="k">let</span> sb = [%jvm Java.Lang.StringBuilder.create "Hello from OCaml on Java "] <span class="k">in</span>
   ignore (sb#!append version);
   print_endline (sb#!toString ())</code></pre>
-<p>The first <code>ocamlj</code> command that needs opam creates the switch
-<code>ocamlj-5.5.2</code>. This happens once and takes a few minutes. It uses
-<code>--no-switch</code>, so your current opam switch never changes. To use an existing 5.5.2
-switch instead, set <code>OCAMLJ_OPAM_SWITCH</code>.</p>
-
 <h3>Add dependencies</h3>
 <pre><code>[maven]
 "com.h2database:h2" = "2.3.232"
 
 [opam]
-yojson = "*"</code></pre>
+yojson = "*"
+
+[build]
+opam-switch = "ocamlj-5.5.2"</code></pre>
+<p>For H2 alone, use just the <code>[maven]</code> section. The yojson example also needs
+opam. The project tool creates the selected switch if necessary.</p>
 <p>The next <code>ocamlj run</code> resolves both, records exact versions and checksums in
 <code>ocamlj.lock</code>, and generates typed bindings for every Java class your sources
 mention. Continue with <a href="projects.html">Projects</a> and
@@ -73,7 +81,7 @@ mention. Continue with <a href="projects.html">Projects</a> and
 
 <h2>Running existing bytecode</h2>
 <p>Any program compiled by <code>ocamlc</code> 5.5.2 runs on the interpreter as is:</p>
-<pre><code>ocamlc hello.ml -o hello.byte
+<pre><code>ocamlj ocamlc hello.ml -o hello.byte
 ocamlj hello.byte</code></pre>
 <p>See <a href="single-programs.html">Single programs</a> for the other ways to compile and
 run files without a project.</p>

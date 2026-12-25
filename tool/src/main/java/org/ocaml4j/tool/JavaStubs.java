@@ -53,7 +53,7 @@ final class JavaStubs {
         Set<String> javaPackages = new TreeSet<>();
         for (var e : p.cLibsOverrides.entrySet()) if (e.getValue().equals("java")) javaPackages.add(e.getKey());
         if (javaPackages.isEmpty()) return out;
-        Path stublibs = Opam.stublibs(p.opamSwitch);
+        Path stublibs = p.toolchain.stublibs();
         try (Stream<Path> files = Files.list(stublibs)) {
             for (Path owner : files.filter(f -> f.toString().endsWith(".so.owner")).toList()) {
                 if (javaPackages.contains(Files.readString(owner).strip())) {
@@ -192,7 +192,7 @@ final class JavaStubs {
         if (!allJava(p)) {
             replacedNames = new TreeSet<>();
             for (String lib : replacedLibraries(p)) {
-                Path f = Opam.stublibs(p.opamSwitch).resolve(lib + ".so");
+                Path f = p.toolchain.stublibs().resolve(lib + ".so");
                 if (Files.exists(f)) replacedNames.addAll(exported(f));
             }
         }

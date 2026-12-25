@@ -40,7 +40,7 @@ environment variables that change behaviour.</p>
 <tr><td><code>[maven]</code></td><td></td><td><code>"group:artifact" = "version"</code></td></tr>
 <tr><td><code>[opam]</code></td><td></td><td><code>package = "version"</code>, or <code>"*"</code></td></tr>
 <tr><td><code>[build] backend</code></td><td><code>compiled</code></td><td><code>compiled</code> or <code>interpreter</code></td></tr>
-<tr><td><code>[build] opam-switch</code></td><td><code>ocamlj-5.5.2</code></td><td>The opam switch for <code>[opam]</code> packages, created on first use</td></tr>
+<tr><td><code>[build] opam-switch</code></td><td>Unset</td><td>The optional opam switch for <code>[opam]</code> packages, created on first use</td></tr>
 <tr><td><code>[build] c-libs</code></td><td><code>native</code></td><td><code>native</code> or <code>java</code>. See <a href="c-libraries.html">C libraries</a>.</td></tr>
 <tr><td><code>[c-libs] PACKAGE</code></td><td></td><td>Per-package override of <code>c-libs</code></td></tr>
 <tr><td><code>[bindgen] classes</code></td><td><code>[]</code></td><td>Extra classes to bind, besides those the sources mention</td></tr>
@@ -58,6 +58,7 @@ environment variables that change behaviour.</p>
 <table>
 <tr><th>Variable</th><th>Effect</th></tr>
 <tr><td><code>OCAMLJ_BACKEND</code></td><td>Overrides <code>[build] backend</code></td></tr>
+<tr><td><code>OCAMLJ_TOOLCHAIN</code></td><td>Use a JVM toolchain directory instead of the SDK default or an opam switch</td></tr>
 <tr><td><code>OCAMLJ_OPAM_SWITCH</code></td><td>Overrides <code>[build] opam-switch</code></td></tr>
 <tr><td><code>OCAMLJ_HEAP</code></td><td>Maximum heap of programs (default <code>4g</code>)</td></tr>
 <tr><td><code>OCAMLJ_JAVA_OPTS</code></td><td>Extra JVM options for programs</td></tr>
@@ -67,7 +68,6 @@ environment variables that change behaviour.</p>
 <tr><td><code>OCAMLJ_MASTER_LOCK=0</code></td><td>Let a domain's systhreads run in parallel</td></tr>
 <tr><td><code>OCAMLJ_STACK_MB</code></td><td>Main-thread stack of compiled programs (default 256 MB)</td></tr>
 <tr><td><code>OCAMLJ_REPOSITORY_USER</code>, <code>OCAMLJ_REPOSITORY_PASSWORD</code></td><td>Credentials for <code>ocamlj deploy --repository</code></td></tr>
-<tr><td><code>OCAMLJ_TOOLCHAIN</code></td><td>A bootstrapped toolchain for <code>ocamlj repl</code></td></tr>
 <tr><td><code>OCAMLJ_TRACE</code></td><td>Print every external command the tool runs, and the time of each build step</td></tr>
 <tr><td><code>OCAMLRUNPARAM</code></td><td>As for <code>ocamlrun</code>: <code>b</code> for backtraces, <code>d</code> for the domain limit, and so on</td></tr>
 </table>

@@ -6,7 +6,7 @@
   <parent>
     <groupId>org.ocaml4j</groupId>
     <artifactId>ocaml4j-parent</artifactId>
-    <version>0.1.0-SNAPSHOT</version>
+    <version>5.5.2-alpha-1</version>
   </parent>
   <artifactId>ocaml4j-launcher</artifactId>
   <name>ocaml4j Launcher</name>
@@ -35,6 +35,27 @@
 
   <build>
     <plugins>
+      <!-- Source-tree launchers also exercise C stubs. Maven consumers opt in by classifier. -->
+      <plugin>
+        <groupId>org.apache.maven.plugins</groupId>
+        <artifactId>maven-resources-plugin</artifactId>
+        <executions>
+          <execution>
+            <id>copy-local-capi</id>
+            <phase>package</phase>
+            <goals><goal>copy-resources</goal></goals>
+            <configuration>
+              <outputDirectory>${project.build.directory}/lib</outputDirectory>
+              <resources>
+                <resource>
+                  <directory>${project.basedir}/../core/target</directory>
+                  <includes><include>ocaml4j-core-${project.version}-capi-*.jar</include></includes>
+                </resource>
+              </resources>
+            </configuration>
+          </execution>
+        </executions>
+      </plugin>
       <plugin>
         <groupId>org.apache.maven.plugins</groupId>
         <artifactId>maven-dependency-plugin</artifactId>

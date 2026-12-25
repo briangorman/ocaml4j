@@ -16,7 +16,7 @@ final class Licenses {
 
     record Entry(String component, String license) {}
 
-    static List<Entry> collect(Lockfile lock, String opamSwitch) {
+    static List<Entry> collect(Lockfile lock, Toolchain toolchain) {
         List<Entry> out = new ArrayList<>();
         for (Path j : Home.runtimeJars()) {
             String n = j.getFileName().toString();
@@ -28,7 +28,7 @@ final class Licenses {
             out.add(new Entry(e.coords(), mavenLicense(e.coords(), 0)));
         }
         for (Lockfile.OpamEntry e : lock.opam) {
-            out.add(new Entry("opam " + e.name() + "." + e.version(), Opam.license(opamSwitch, e.name())));
+            out.add(new Entry("opam " + e.name() + "." + e.version(), toolchain.license(e.name())));
         }
         return out;
     }
@@ -73,11 +73,11 @@ final class Licenses {
      * Native libraries the bundled C stubs link against (libgmp, libz, libpcre2, ...): they are
      * not in the jar and must exist on the machine that runs it, like opam's depexts.
      */
-    static List<String> nativeLibraries(Lockfile lock, String opamSwitch) {
+    static List<String> nativeLibraries(Lockfile lock, Toolchain toolchain) {
         List<String> out = new ArrayList<>();
         java.util.Set<String> seen = new java.util.LinkedHashSet<>();
         List<java.nio.file.Path> dirs = new ArrayList<>();
-        dirs.add(Opam.stublibs(opamSwitch));
+        dirs.add(toolchain.stublibs());
         String env = System.getenv("CAML_LD_LIBRARY_PATH");
         if (env != null) for (String d : env.split(":")) if (!d.isEmpty()) dirs.add(java.nio.file.Path.of(d));
         for (Lockfile.StublibEntry e : lock.stublibsFor(org.ocaml4j.core.Platform.id())) {

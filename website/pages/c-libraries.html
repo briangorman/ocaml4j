@@ -15,6 +15,10 @@ c-libs = "native"     <span class="c"># for the whole project</span>
 zarith = "java"       <span class="c"># per package</span></code></pre>
 
 <h2>native: the C API bridge</h2>
+<p>The host archive includes the bridge. Maven applications using native stubs need
+the matching classifier of <code>org.ocaml4j:ocaml4j-core</code> alongside the regular core JAR.
+Use <code>capi-linux-x86_64</code>, <code>capi-linux-aarch64</code> or
+<code>capi-macos-aarch64</code> for the machine that runs the application.</p>
 <p>opam builds every package's stubs into <code>lib/stublibs/dll&lt;name&gt;.so</code>, and
 <code>ocamlc</code> records which ones a program needs. ocaml4j provides OCaml's C runtime
 interface (<code>caml/*.h</code>) in a small shim, <code>libocaml4j_capi.so</code>. It loads the

@@ -2,6 +2,17 @@
 <p class="lead">Small programs need no project. Compile a file with <code>ocamljc</code> to get
 JVM classes, or with <code>ocamlc</code> to get bytecode that runs on the interpreter.</p>
 
+<h2>Using the SDK JAR</h2>
+<p>Set <code>sdk</code> to the path of <code>ocaml4j-sdk-5.5.2-alpha-1.jar</code>.
+Supply files in link order. Put program arguments after <code>--</code>.</p>
+<pre><code>java -jar "$sdk" compile util.mli util.ml main.ml -o out
+java -jar "$sdk" run out -- 21</code></pre>
+<p>To use the interpreter, compile the same files to OCaml bytecode and pass the
+output to <code>ocamlrun</code>. The JAR produces bytecode without a shell launcher.</p>
+<pre><code>java -jar "$sdk" ocamlc util.mli util.ml main.ml -o app.byte
+java -jar "$sdk" ocamlrun app.byte 21</code></pre>
+<p>The following examples use the shell commands from an SDK archive or source checkout.</p>
+
 <h2>Compiled to JVM classes</h2>
 <pre><code>ocamljc util.mli util.ml main.ml -o out      <span class="c"># files in link order</span>
 out/run args...</code></pre>

@@ -7,7 +7,7 @@ J=$out/audit/backend/_build/default/ocamljc.exe
 for p in "$@"; do
   d=$out/audit-$p; rm -rf $d; mkdir -p $d
   printf '#!/bin/sh\nOCAMLJC_OFF=%s exec %s "$@"\n' "$p" "$J" > $d/ocamljc.exe; chmod +x $d/ocamljc.exe
-  cp core/target/ocaml4j-core-0.1.0-SNAPSHOT.jar $d/core.jar; cp backend/_build/prims.tsv $d/prims.tsv
+  cp core/target/ocaml4j-core-$(<core/target/classes/META-INF/ocaml4j/version).jar $d/core.jar; cp backend/_build/prims.tsv $d/prims.tsv
   s=$SECONDS
   if ! OCAMLJC=$d/ocamljc.exe JSTD=$d/stdb backend/jstd.sh > $d/jstd.log 2>&1; then echo "$p: stdlib FAILED"; tail -3 $d/jstd.log; continue; fi
   ln -s "$(tail -1 $d/jstd.log)" $d/std

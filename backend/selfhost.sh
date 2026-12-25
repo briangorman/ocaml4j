@@ -19,15 +19,19 @@
 # marshal copies where the others write back-references. Their CRCs differ, not the classes.
 #
 # Usage: backend/selfhost.sh [--fixpoint] [DIR]     (default: backend/_build/selfhost)
+#   --release uses the installed 5.5.2 compiler-libs, native backend and built jstd for stage 1.
 #   OCAMLJC_STAGE1=native  use the native ocamljc.exe for stage 1 (to work on the later stages)
 # Needs: ocamlj toolchain bootstrap (toolchain/target/ocaml-5.5.2 and its build tree) and the
 # runtime's core jar. About 15 minutes.
 set -euo pipefail
 here=$(cd "$(dirname "$0")" && pwd)
 root=$(dirname "$here")
+zstd=false
+release=0
 fixpoint=0
 while [[ ${1:-} == --* ]]; do
   case "$1" in
+    --release) release=1 ;;
     --fixpoint) fixpoint=1 ;;
     *) echo "selfhost: unknown option $1" >&2; exit 2 ;;
   esac
@@ -38,8 +42,15 @@ T=$root/toolchain/target/ocaml-5.5.2
 B=$root/toolchain/target/build/ocaml-5.5.2
 CORE=$root/core/target/ocaml4j-core-$(<"$root/core/target/classes/META-INF/ocaml4j/version").jar
 CAP=$root/scripts/capped.sh
-[ -x "$T/bin/ocamlc" ] && [ -f "$B/stdlib/sys.ml" ] && [ -d "$B/middle_end" ] ||
-  { echo "selfhost: run 'ocamlj toolchain bootstrap' first" >&2; exit 3; }
+if [ "$release" = 0 ]; then
+  [ -x "$T/bin/ocamlc" ] && [ -f "$B/stdlib/sys.ml" ] && [ -d "$B/middle_end" ] ||
+    { echo "selfhost: run 'ocamlj toolchain bootstrap' first" >&2; exit 3; }
+else
+  [ "$(ocamlc -version)" = 5.5.2 ] || { echo "release requires OCaml 5.5.2" >&2; exit 3; }
+  if [ -n "$(ocamlc -config-var compression_c_libraries)" ]; then zstd=true; fi
+  T=$(dirname "$(dirname "$(ocamlc -where)")")
+  B=$T/lib/ocaml/compiler-libs
+fi
 [ -f "$CORE" ] || { echo "selfhost: build the core first (./dev.sh build)" >&2; exit 3; }
 "$here/prims.sh"
 export PATH=$T/bin:$PATH
@@ -79,28 +90,36 @@ jstd() {
 }
 
 # ---- stage 1: ocamljc.byte and the standard library it compiles
-s1=$out/byte
-mkdir -p "$s1"
-cp "$here/jvm_java.ml" "$here/vector_opt.ml" "$here/raw_storage.ml" "$here/option_fields.ml" "$here/option_return.ml" "$here/functor_inline.ml" "$here/trec_layout.ml" "$here/ocamljc.ml" "$s1/"
-step "stage 1: ocamljc.byte (the bootstrapped ocamlc)"
-(cd "$s1" && $CAP -m 8G -t 1800 "$T/bin/ocamlc" -w -a $MI \
-  ocamlcommon.cma ocamlmiddleend.cma jvm_java.ml vector_opt.ml raw_storage.ml option_fields.ml option_return.ml functor_inline.ml trec_layout.ml ocamljc.ml -o ocamljc.byte)
-if [ "${OCAMLJC_STAGE1:-}" = native ]; then
+if [ "$release" = 1 ]; then
   jc1=$here/_build/default/ocamljc.exe
+  first_std=$here/_build/jstd
+  MI="-I $B"
 else
-  # the toolchain's ocamlrun runs bytecode on ocamlj without zstd, as this OCaml is configured:
-  # compressed .cmi files would change the interfaces' CRCs
-  jc1=$s1/ocamljc
-  printf '#!/bin/sh\nexec "%s" "%s" "$@"\n' "$T/bin/ocamlrun" "$s1/ocamljc.byte" > "$jc1"
-  chmod +x "$jc1"
+  first_std=$out/jstd1
+  s1=$out/byte
+  mkdir -p "$s1"
+  cp "$here/jvm_java.ml" "$here/vector_opt.ml" "$here/raw_storage.ml" "$here/option_fields.ml" "$here/option_return.ml" "$here/functor_inline.ml" "$here/trec_layout.ml" "$here/ocamljc.ml" "$s1/"
+  step "stage 1: ocamljc.byte (the bootstrapped ocamlc)"
+  (cd "$s1" && $CAP -m 8G -t 1800 "$T/bin/ocamlc" -w -a $MI \
+    ocamlcommon.cma ocamlmiddleend.cma jvm_java.ml vector_opt.ml raw_storage.ml option_fields.ml option_return.ml functor_inline.ml trec_layout.ml ocamljc.ml -o ocamljc.byte)
+  if [ "${OCAMLJC_STAGE1:-}" = native ]; then
+    jc1=$here/_build/default/ocamljc.exe
+  else
+    # the toolchain's ocamlrun runs bytecode on ocamlj without zstd, as this OCaml is configured:
+    # compressed .cmi files would change the interfaces' CRCs
+    jc1=$s1/ocamljc
+    printf '#!/bin/sh\nexec "%s" "%s" "$@"\n' "$T/bin/ocamlrun" "$s1/ocamljc.byte" > "$jc1"
+    chmod +x "$jc1"
+  fi
+  step "stage 1: the standard library, by $jc1"
+  jstd "$first_std" "$jc1"
 fi
-step "stage 1: the standard library, by $jc1"
-jstd "$out/jstd1" "$jc1"
 
 # ---- the units of compiler-libs' common and middle-end libraries, in link order, and their .cmt
 # files, from the compiler's own directories: otherlibs/dynlink has copies of some units, and
 # lex/ has ocamllex's Parser and Lexer
 libdirs="utils parsing typing lambda file_formats bytecomp driver middle_end"
+if [ "$release" = 1 ]; then libdirs=.; fi
 units=()
 cmts=()
 for c in ocamlcommon ocamlmiddleend; do
@@ -130,9 +149,7 @@ compile_to() {
   {
     echo '#!/usr/bin/env bash'
     echo '# ocamljc compiled to Java classes (backend/selfhost.sh); flags as ocamljc.exe'"'"'s.'
-    echo '# -Docamlj.zstd=false: the toolchain is configured without zstd (compressed .cmi files'
-    echo '# would have other CRCs than ocamlc'"'"'s).'
-    echo 'exec java ${OCAMLJ_JAVA_OPTS:--Xmx4g} -Docamlj.zstd=false --sun-misc-unsafe-memory-access=allow \'
+    echo "exec java \${OCAMLJ_JAVA_OPTS:--Xmx4g} -Docamlj.zstd=$zstd --sun-misc-unsafe-memory-access=allow \\"
     echo '  --add-exports=java.base/jdk.internal.vm=ALL-UNNAMED --add-exports=java.base/jdk.internal.access=ALL-UNNAMED \'
     echo "  --enable-native-access=ALL-UNNAMED -cp \"$cp_run:$std/classes:$d/classes\" Main \"\$@\""
   } > "$d/ocamljc"
@@ -140,9 +157,17 @@ compile_to() {
 }
 
 # ---- stage 2: ocamljc on the JVM, and the standard library it compiles
-compile_to "$out/jvm" "$out/jstd1" "$jc1"
-step "stage 2: the standard library, by $out/jvm/ocamljc"
-jstd "$out/jstd" "$out/jvm/ocamljc"
+compile_to "$out/jvm" "$first_std" "$jc1"
+if [ "$release" = 1 ]; then
+  # Compressed .cmi files carry checksums of the encoded bytes. Keep the
+  # standard library built with the same compressor as installed compiler-libs.
+  rm -rf "$out/jstd"
+  mkdir "$out/jstd"
+  cp -R "$first_std/." "$out/jstd/"
+else
+  step "stage 2: the standard library, by $out/jvm/ocamljc"
+  jstd "$out/jstd" "$out/jvm/ocamljc"
+fi
 
 # ---- stage 3: the result
 compile_to "$out/jvm3" "$out/jstd" "$out/jvm/ocamljc"

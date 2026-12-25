@@ -10,6 +10,3 @@ main    = "src/main"
 [bindgen]
 # textValue() returns null for non-text nodes
 nullable = ["com.fasterxml.jackson.databind.JsonNode.textValue"]
-
-[build]
-opam-switch = "ocamlj-compat"

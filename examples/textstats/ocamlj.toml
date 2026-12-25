@@ -18,6 +18,3 @@ wordCount    = { ocaml = "Textstats.word_count",    type = "string -> int" }
 longestWord  = { ocaml = "Textstats.longest_word",  type = "string -> string" }
 meanLength   = { ocaml = "Textstats.mean_length",   type = "string -> float" }
 isPalindrome = { ocaml = "Textstats.is_palindrome", type = "string -> bool" }
-
-[build]
-opam-switch = "ocamlj-compat"

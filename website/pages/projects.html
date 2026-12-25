@@ -28,6 +28,9 @@ main    = "src/main"              <span class="c"># the dune executable (src/mai
 [opam]
 yojson = "*"
 
+[build]
+opam-switch = "ocamlj-5.5.2"
+
 [bindgen]
 nullable = ["java.sql.ResultSet.getString"]   <span class="c"># results that may be null become options</span>
 
@@ -35,7 +38,32 @@ nullable = ["java.sql.ResultSet.getString"]   <span class="c"># results that may
 jvm-options = ["-Xmx3g"]</code></pre>
 <p>Every key is listed in the <a href="reference.html#ocamlj-toml">configuration reference</a>.</p>
 
-<h2>Dune stays in charge</h2>
+<h2>Libraries without Dune</h2>
+<p>For a library with a single source directory, create <code>src/arithmetic.ml</code>
+and <code>ocamlj.toml</code> in a fresh project. Set <code>sdk</code> to the absolute path of the SDK JAR. With the shell launchers, use <code>ocamlj lib</code>.</p>
+<pre><code>mkdir src
+echo 'let twice n = n * 2' &gt; src/arithmetic.ml
+cat &gt; ocamlj.toml &lt;&lt;'EOF'
+[project]
+name = "example/arithmetic"
+
+[library]
+name = "arithmetic"
+
+[java]
+class = "example.Arithmetic"
+module = "Arithmetic"
+EOF
+java -jar "$sdk" lib</code></pre>
+<p>The jar and POM appear in <code>target/</code>. Java callers can invoke
+<code>example.Arithmetic.twice(21)</code>. Remove <code>[java]</code> for an OCaml-only library.
+See <a href="ocaml-from-java.html">OCaml from Java</a> for type mappings.</p>
+<p>Without a root <code>dune-project</code> or <code>dune</code> file and without a library
+<code>dune</code> file, the compiler builds top-level modules from the directory’s
+<code>.ml</code> and <code>.mli</code> files in dependency order. Use Dune for wrapped libraries,
+preprocessors, native stubs and custom rules.</p>
+
+<h2>Dune projects</h2>
 <p><code>ocamlj</code> does not replace your build. It works alongside your
 <code>dune-project</code>:</p>
 <ul>
@@ -55,13 +83,12 @@ jvm-options = ["-Xmx3g"]</code></pre>
 <ol>
   <li><strong>Maven.</strong> Maven Resolver 2 fetches the jars into <code>~/.m2</code>, with
   Maven 3's rules: runtime scope, optional dependencies excluded, nearest wins.</li>
-  <li><strong>opam.</strong> Packages are installed into the project's opam switch
-  (<code>ocamlj-5.5.2</code> by default), created once with <code>--no-switch</code>.</li>
+  <li><strong>Optional opam dependencies.</strong> The tool installs these into the selected switch.</li>
   <li><strong>The project's Java.</strong> Classes in <code>java/</code> and <code>stubs/</code>
   are compiled against the Maven jars. This is skipped when nothing has changed.</li>
   <li><strong>Bindings.</strong> bindgen reads the class files of the jars and of the project's
   own classes, and generates a module for every Java class the sources mention.</li>
-  <li><strong>Dune</strong> builds the bytecode with the project's switch.</li>
+  <li><strong>Dune</strong> builds the bytecode with the SDK tools or the selected switch.</li>
   <li><strong>ocamljc</strong> compiles each unit the program links from its typed tree (the
   <code>.cmt</code> next to its <code>.cmi</code>) to JVM classes. Results are cached by content
   in <code>~/.cache/ocamlj/compiled</code>, so a library is compiled once across all your
@@ -121,15 +148,13 @@ jars, generates bindings for it like any other class, and puts it on the class p
 wrapper.</p>
 
 <h2>opam switches</h2>
-<p>Creating a switch compiles OCaml, which takes minutes. So every project shares
-<code>ocamlj-5.5.2</code> by default, instead of a per-project <code>_opam/</code>. The cost is
-that two projects cannot need different versions of one opam package in the same switch. In
-that case, give a project its own switch with <code>[build] opam-switch</code>. ocamlj always
-creates switches with <code>--no-switch</code>, so it never changes your current switch.</p>
+<p>The optional Dune archive uses its bundled compiler tools by default. Set <code>[build] opam-switch</code>
+or <code>OCAMLJ_OPAM_SWITCH</code> to use an opam switch for external packages. The project
+tool creates the switch if needed without changing your current switch.</p>
 
 <h2>Maven builds</h2>
 <p>After <a href="getting-started.html#build-from-source">building from source</a>,
-install the snapshot plugin in your local Maven repository. From the checkout root, build and run
+install the plugin in your local Maven repository. From the checkout root, build and run
 the <a href="examples.html#maven-build">Maven example</a>.</p>
 <pre><code>mvn -pl maven-plugin -am -DskipTests install
 mvn -f examples/maven-build/pom.xml -Docamlj.home="$PWD" verify
@@ -145,7 +170,7 @@ The <code>ocaml4j-maven-plugin</code> has the goals <code>build</code>, <code>te
 <pre><code>&lt;plugin&gt;
   &lt;groupId&gt;org.ocaml4j&lt;/groupId&gt;
   &lt;artifactId&gt;ocaml4j-maven-plugin&lt;/artifactId&gt;
-  &lt;version&gt;0.1.0-SNAPSHOT&lt;/version&gt;
+  &lt;version&gt;5.5.2-alpha-1&lt;/version&gt;
   &lt;executions&gt;
     &lt;execution&gt;
       &lt;goals&gt;&lt;goal&gt;build&lt;/goal&gt;&lt;goal&gt;test&lt;/goal&gt;&lt;goal&gt;uberjar&lt;/goal&gt;&lt;/goals&gt;

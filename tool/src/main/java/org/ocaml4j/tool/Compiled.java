@@ -53,10 +53,19 @@ final class Compiled {
     static Path ocamljc() {
         Path p = Home.root().resolve("backend/_build/default/ocamljc.exe");
         if (Files.exists(p)) return p;
+        Path jar = selfHosted().resolve("ocamljc.jar");
+        if (Files.isRegularFile(jar)) return jar;
         Path s = selfHosted().resolve("jvm3/ocamljc");
         if (Files.exists(s)) return s;
         throw new ToolException("ocamljc is not built: run backend/selfhost.sh (only a JDK) or (cd backend && dune build) in "
                 + Home.root());
+    }
+
+    private static List<String> compilerCommand(String... flags) {
+        if (ocamljc().endsWith("ocamljc.jar")) return SdkCommands.compiler(flags);
+        var cmd = new ArrayList<>(List.of(ocamljc().toString()));
+        cmd.addAll(List.of(flags));
+        return cmd;
     }
 
     private static Path selfHosted() {
@@ -85,7 +94,7 @@ final class Compiled {
     private static Path findStdlib() {
         boolean selfHosted = isSelfHosted();
         Path p = selfHosted ? selfHosted().resolve("jstd") : Home.root().resolve("backend/_build/jstd");
-        if (!selfHosted && !Boolean.getBoolean("ocamlj.sdk")) {
+        if (!selfHosted && !Files.isRegularFile(Home.root().resolve("SDK_VERSION")) && !Boolean.getBoolean("ocamlj.sdk")) {
             Path jdkBin = Path.of(Home.javac()).toAbsolutePath().getParent();
             String searchPath = jdkBin + java.io.File.pathSeparator + System.getenv().getOrDefault("PATH", "");
             String output = Exec.check(Home.root(), List.of(
@@ -161,14 +170,14 @@ final class Compiled {
         // directory. Otherwise keep searching: a duplicate can win by score.
         if (needed.stream().allMatch(u -> index.getOrDefault(u, List.of()).stream()
                 .anyMatch(file -> file.startsWith(parent)))) return index;
-        Path prefix = Opam.switchPrefix(p.opamSwitch);
+        Path prefix = p.toolchain.prefix();
         indexDirectory(index, p.root.resolve(Generated.DIR).resolve("findlib"), needed, walks);
         indexDirectory(index, prefix.resolve("lib"), needed, walks);
         // the kept build directories are for packages installed without .cmt files: only for units not
         // found yet (a second copy of an installed .cmt is the same build; the walk cost 50 ms a build)
         Set<String> notFound = new HashSet<>(needed);
         notFound.removeAll(index.keySet());
-        if (!notFound.isEmpty()) indexDirectory(index, prefix.resolve(".opam-switch/build"), notFound, walks);
+        if (p.toolchain.usesOpam() && !notFound.isEmpty()) indexDirectory(index, prefix.resolve(".opam-switch/build"), notFound, walks);
         return index;
     }
 
@@ -211,7 +220,7 @@ final class Compiled {
 
     /** The opam packages (directories of the switch's lib) whose .cmi files declare these units. */
     private static Set<String> packagesOf(Project p, List<String> units) throws IOException {
-        Path lib = Opam.switchPrefix(p.opamSwitch).resolve("lib");
+        Path lib = p.toolchain.lib();
         Set<String> files = new HashSet<>();
         for (String u : units) files.add(Character.toLowerCase(u.charAt(0)) + u.substring(1) + ".cmi");
         Set<String> out = new java.util.TreeSet<>();
@@ -303,7 +312,7 @@ final class Compiled {
         if (known != null) return known;
         List<Path> files = new ArrayList<>();
         files.add(ocamljc());
-        if (isSelfHosted()) files.addAll(regularFiles(selfHosted().resolve("jvm3/classes")));
+        if (isSelfHosted() && !ocamljc().endsWith("ocamljc.jar")) files.addAll(regularFiles(selfHosted().resolve("jvm3/classes")));
         files.add(Home.root().resolve("backend/_build/prims.tsv"));
         files.addAll(runtimeJars());
         // jstd.py publishes immutable generations by atomic rename. Its SHA-256
@@ -347,7 +356,7 @@ final class Compiled {
     private static String fullToolchainKey(Path std, String generation) throws IOException {
         MessageDigest md = sha256();
         digestFile(md, ocamljc());
-        if (isSelfHosted()) digestTree(md, selfHosted().resolve("jvm3/classes"));
+        if (isSelfHosted() && !ocamljc().endsWith("ocamljc.jar")) digestTree(md, selfHosted().resolve("jvm3/classes"));
         digestFile(md, Home.root().resolve("backend/_build/prims.tsv"));
         for (Path j : runtimeJars()) digestFile(md, j);
         if (generation == null) digestTree(md, std);
@@ -403,7 +412,7 @@ final class Compiled {
         void printImports(Project p, List<Unit> units) {
             List<Unit> unknown = units.stream().filter(u -> !u.cached() && !imports.containsKey(u.name)).toList();
             if (unknown.isEmpty()) return;
-            List<String> cmd = new ArrayList<>(List.of(ocamljc().toString(), "-print-imports"));
+            List<String> cmd = compilerCommand("-print-imports");
             for (Unit u : unknown) cmd.add(u.cmt.toString());
             Exec.Result r = Exec.capture(p.root, cmd);
             List<String> lines = r.output().lines().filter(l -> !l.isBlank()).toList();
@@ -500,7 +509,7 @@ final class Compiled {
         Log.info("compiling " + round.size() + " unit" + (round.size() == 1 ? "" : "s") + " to Java classes");
         Path stage = Files.createTempDirectory(cache, "stage-");
         try {
-            List<String> cmd = new ArrayList<>(List.of(ocamljc().toString(), "-d", stage.toString()));
+            List<String> cmd = compilerCommand("-d", stage.toString());
             for (Unit u : compiled) if (u.cached()) cmd.addAll(List.of("-I", u.dir.toString()));
             cmd.addAll(base);
             for (Unit u : round) {
@@ -544,7 +553,7 @@ final class Compiled {
         Map<String, List<Path>> index = cmtIndex(p, bc, needed, walks);
         List<String> noCmt = new ArrayList<>();
         for (String u : units) if (!stdUnits.contains(u) && cmtFor(u, bc, index, linked) == null) noCmt.add(u);
-        if (!noCmt.isEmpty()) {
+        if (p.toolchain.usesOpam() && !noCmt.isEmpty()) {
             // installed without .cmt files (not built by dune): rebuild their packages once
             Set<String> packages = packagesOf(p, noCmt);
             if (!packages.isEmpty()) {
@@ -582,7 +591,7 @@ final class Compiled {
             for (Unit u : compiled) includes.add(u.cmt.getParent()); // interfaces only linked through types
             // last, every installed library's interfaces: a unit can name modules of a library the program
             // does not link (in types only, as ppx_inline_test_lib's config), which Translcore still looks up
-            includes.addAll(interfaceDirs(Opam.switchPrefix(p.opamSwitch).resolve("lib"), walks));
+            includes.addAll(interfaceDirs(p.toolchain.lib(), walks));
             List<String> base = new ArrayList<>();
             for (Path d : includes) base.addAll(List.of("-I", d.toString()));
             base.addAll(List.of("-prims", Home.root().resolve("backend/_build/prims.tsv").toString(),
@@ -622,7 +631,7 @@ final class Compiled {
             Files.deleteIfExists(stampFile);
             Path stage = Files.createTempDirectory(prog, "link-");
             try {
-                List<String> cmd = new ArrayList<>(List.of(ocamljc().toString(), "-d", stage.toString()));
+                List<String> cmd = compilerCommand("-d", stage.toString());
                 cmd.addAll(DIRECT);
                 for (Unit u : compiled) cmd.addAll(List.of("-I", u.dir.toString()));
                 cmd.addAll(List.of("-I", std.toString(), "-prims",
@@ -839,7 +848,7 @@ final class Compiled {
         cmd.addAll(cmd.indexOf("-cp"), p.jvmOptions);
         cmd.addAll(List.of(args));
         // C stub libraries of opam packages, found as ocamlrun finds them (M6)
-        String stublibs = Opam.stublibs(p.opamSwitch).toString();
+        String stublibs = p.toolchain.stublibs().toString();
         String existing = System.getenv("CAML_LD_LIBRARY_PATH");
         String path = existing == null || existing.isEmpty() ? stublibs : stublibs + ":" + existing;
         return Exec.inherit(p.root, cmd, Map.of("CAML_LD_LIBRARY_PATH", path));

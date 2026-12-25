@@ -42,7 +42,7 @@ final class Stubs {
         }
         String stubs = System.getenv("OCAMLJ_STUBLIBS");
         if (stubs != null) for (String d : stubs.split(":")) if (!d.isEmpty()) dirs.add(Path.of(d));
-        dirs.add(Opam.switchPrefix(p.opamSwitch).resolve("lib/stublibs"));
+        dirs.add(p.toolchain.stublibs());
         return new ArrayList<>(dirs);
     }
 
@@ -88,8 +88,7 @@ final class Stubs {
             if (f == null) {
                 throw new ToolException("cannot find C stub library " + name + ".so (searched "
                         + String.join(":", searchPath(p, existing).stream().map(Path::toString).toList())
-                        + "); install the opam package in switch " + p.opamSwitch
-                        + " or set CAML_LD_LIBRARY_PATH");
+                        + "); set CAML_LD_LIBRARY_PATH or OCAMLJ_STUBLIBS");
             }
             String sha = sha256(f);
             String want = locked.get(name);

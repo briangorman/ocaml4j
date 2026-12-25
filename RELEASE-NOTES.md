@@ -1,8 +1,8 @@
 # Release notes
 
-## 0.1.0 (draft, unreleased)
+## 5.5.2-alpha-1 (unreleased)
 
-The first public release of ocaml4j: OCaml 5.5.2 on JDK 25, with calls in both directions
+The first public alpha of ocaml4j runs OCaml 5.5.2 on JDK 25 and supports calls in both directions
 between OCaml and Java.
 
 ### What is included
@@ -36,7 +36,7 @@ On the 14 Are We Fast Yet? benchmarks, compiled OCaml takes 1.57× Java's time o
 
 ### Requirements and platforms
 
-- JDK 25. Projects also need opam and OCaml 5.5.2; the project tool can create the switch.
+- JDK 25. The SDK JAR runs the self-hosted compiler and OCaml bytecode tools on the JVM. Dune and the C bridge are available in the optional host archive. External opam packages and editor support require an opam switch.
 - Linux x86-64 is the main development and test platform. Linux AArch64 and macOS on Apple silicon
   are also tested in CI. Windows is not supported.
 

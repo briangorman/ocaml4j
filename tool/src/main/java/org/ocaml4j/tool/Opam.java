@@ -9,7 +9,7 @@ import java.util.Map;
 
 /**
  * Drives opam for a project's [opam] dependencies. Packages
- * are installed into a dedicated switch (default "ocamlj-5.5.2"), created on
+ * are installed into the explicitly selected switch, created on
  * first use with --no-switch so the user's current switch never changes.
  */
 final class Opam {
@@ -17,7 +17,7 @@ final class Opam {
 
     static void requireOpam() {
         if (Exec.capture(null, List.of("opam", "--version")).status() != 0) {
-            throw new ToolException("opam is not installed; it is needed to build OCaml projects (see README)");
+            throw new ToolException("opam is required for the selected opam switch");
         }
     }
 

@@ -10,8 +10,6 @@ main    = "src/main"
 "org.slf4j:slf4j-api"            = "2.0.16"   # kafka-clients brings 1.7; 2.x is needed for the provider below
 "org.slf4j:slf4j-nop"            = "2.0.16"   # silence client logging; use slf4j-simple to see it
 
-[build]
-opam-switch = "ocamlj-compat"
 
 [bindgen]
 # the producer callback's error is null on success
