@@ -208,14 +208,12 @@ jobs:
         run: |
           eval "$(opam env)"
           backend/selfhost.sh --release
-          if [[ "$GITHUB_REF_TYPE" == tag ]]; then
-            scripts/capped.sh -m 6G -t 1200 mvn -B -Prelease -DskipTests -pl '!tests' package
-            scripts/capped.sh -m 6G -t 600 mvn -B -Prelease -DskipTests -f sdk/pom.xml -Docaml.sources="$OCAML_SOURCES" package
-            mkdir -p target/release
-            cp "sdk/target/ocaml4j-sdk-${GITHUB_REF_NAME#v}.jar" target/release/
-          else
-            scripts/package-sdk.py --ocaml-source "$OCAML_SOURCES"
-          fi
+          # Exercise the same release profile on main, pull requests and tags.
+          scripts/capped.sh -m 6G -t 1200 mvn -B -Prelease -DskipTests -pl '!tests' package
+          scripts/capped.sh -m 6G -t 600 mvn -B -Prelease -DskipTests -f sdk/pom.xml -Docaml.sources="$OCAML_SOURCES" package
+          version=$(cat core/target/classes/META-INF/ocaml4j/version)
+          mkdir -p target/release
+          cp "sdk/target/ocaml4j-sdk-$version.jar" target/release/
           archive=$(scripts/package-sdk.py --with-dune --ocaml-source "$OCAML_SOURCES")
           tests/sdk-smoke.sh "$archive"
       - name: Stage Maven artifacts

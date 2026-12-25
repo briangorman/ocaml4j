@@ -44,7 +44,10 @@
   </modules>
 
   <properties>
-    <maven.compiler.release>25</maven.compiler.release>
+    <!-- The compiler and Javadoc both need the continuation export in core and runtime.
+         An empty maven.compiler.release produces a dangling Javadoc release flag. -->
+    <maven.compiler.source>25</maven.compiler.source>
+    <maven.compiler.target>25</maven.compiler.target>
     <project.build.sourceEncoding>UTF-8</project.build.sourceEncoding>
     <graalvm.version>25.0.2</graalvm.version>
     <junit.version>5.11.4</junit.version>

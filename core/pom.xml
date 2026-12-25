@@ -12,11 +12,7 @@
   <name>ocaml4j Runtime Core</name>
   <description>Runtime core in plain Java: loader, values, primitives. Must not depend on Truffle.</description>
 
-  <!-- javac allows the continuation export (compiled/Effects) with source/target, not with release. -->
   <properties>
-    <maven.compiler.release combine.self="override"></maven.compiler.release>
-    <maven.compiler.source>25</maven.compiler.source>
-    <maven.compiler.target>25</maven.compiler.target>
     <capi.platform>linux-x86_64</capi.platform>
   </properties>
 

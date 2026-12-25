@@ -11,12 +11,6 @@
   <artifactId>ocaml4j-runtime</artifactId>
   <name>ocaml4j Bytecode Interpreter</name>
   <description>Truffle language "ocaml": interpreter nodes and polyglot integration.</description>
-  <!-- javac allows the continuation export with source/target, but not with the release flag. -->
-  <properties>
-    <maven.compiler.release combine.self="override"></maven.compiler.release>
-    <maven.compiler.source>25</maven.compiler.source>
-    <maven.compiler.target>25</maven.compiler.target>
-  </properties>
 
   <dependencies>
     <dependency>
