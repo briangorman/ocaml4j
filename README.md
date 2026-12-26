@@ -441,6 +441,47 @@ time on GraalVM and 1.48× on HotSpot, and 0.72× native ocamlopt's on both
 [AWFY comparison](backend/bench/awfy/README.md) ·
 [Reproduce the benchmarks](backend/README.md#peer-benchmark-runs)
 
+### Steady-state benchmarks
+
+Across 17 cases, compiled ocaml4j took **0.82×** the time of native OCaml,
+**1.31×** the time of Java and **1.27×** the time of Scala 3.
+Each comparison is the geometric mean of the per-case time ratios using the displayed
+timings. A ratio below 1 means ocaml4j finished faster.
+
+Times are in milliseconds. **Bold** marks the fastest displayed time in each row.
+
+| Workload | ocaml4j | Native OCaml | Java | Scala 3 |
+|---|---:|---:|---:|---:|
+| fib | **1.7** | 2.6 | 2.7 | 2.5 |
+| binarytrees | **34.4** | 53.9 | 51.6 | 39.7 |
+| nbody | 8.3 | **7.7** | 8.3 | 8.3 |
+| spectralnorm | 5.6 | 15.6 | **5.4** | **5.4** |
+| fannkuch | 169.8 | 201.5 | **161.6** | 172.7 |
+| mapfunctor | 80.1 | 78.5 | **26.2** | 129.9 |
+| hashtbl | 36.7 | 50.8 | **27.9** | 44.3 |
+| polylist | 18.2 | **13.0** | 16.9 | 19.7 |
+| knucleotide | 217.7 | 215.4 | **147.1** | 167.0 |
+| boyer | 82.0 | 142.6 | **79.4** | 82.7 |
+| parallelwordcount/1 | 10.1 | 13.0 | 4.3 | **2.4** |
+| parallelwordcount/2 | 5.5 | 7.5 | 2.2 | **1.4** |
+| parallelwordcount/4 | 3.6 | 4.2 | 1.4 | **1.2** |
+| higherorder/known | **0.8** | 1.0 | **0.8** | **0.8** |
+| higherorder/dynamic | 0.9 | 1.1 | **0.8** | **0.8** |
+| higherorder/escaping | 3.3 | **2.8** | **2.8** | 3.2 |
+| jsoncli | 3.4 | 3.0 | 2.2 | **1.3** |
+
+Measured December 26, 2026 on Linux x86-64 with an AMD Ryzen 9 9955HX, OCaml 5.5.2
+(`ocamlopt` and `ocamljc`), GraalVM CE 25.0.2 and Scala 3.10.1. Each case ran in
+one process per language for 12 iterations. The table shows the median of the final six.
+All outputs matched native OCaml. These workloads measure whole programs and do not
+isolate the cost of Java calls into OCaml.
+
+[Full results including Clojure](backend/bench/results/2026-12-26/peers.md) · [Benchmark runner](backend/bench/peers.py)
+
+```sh
+python3 backend/bench/peers.py --iters 12 --forks 1 --md peers.md
+```
+
 ## License
 
 LGPL 2.1 with the ocaml4j linking exception. [LICENSE](LICENSE) · [NOTICE](NOTICE)
