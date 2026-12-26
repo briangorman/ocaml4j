@@ -25,6 +25,16 @@ public interface OCamlBridge {
     /** Calls the function registered (Callback.register) under name, with OCaml values; unit if none. */
     Object callRaw(String name, Object... args);
 
+    @FunctionalInterface
+    interface Entry {
+        Object invoke(Object... args);
+    }
+
+    /** Resolve a generated export once. Interpreted programs retain dynamic dispatch. */
+    default Entry bind(String name) {
+        return args -> callRaw(name, args);
+    }
+
     /** Applies an OCaml closure to OCaml values (all at once, as a curried application). */
     Object applyRaw(Object closure, Object... args);
 

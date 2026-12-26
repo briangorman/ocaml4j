@@ -10,6 +10,12 @@ public class OCamlError extends RuntimeException {
         this.value = value;
     }
 
+    /** Preserve the original diagnostic and runtime value in a generated subtype. */
+    protected OCamlError(OCamlError original) {
+        super(original.getMessage(), original);
+        value = original.value;
+    }
+
     /** The exception's name, as Printexc prints it without arguments (Not_found, M.Error). */
     public String exceptionName() {
         String m = getMessage().substring("OCaml exception: ".length());

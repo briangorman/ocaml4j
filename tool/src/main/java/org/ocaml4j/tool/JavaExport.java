@@ -126,24 +126,27 @@ final class JavaExport {
         }
     }
 
-    record Value(String name, String export, T type) {}
+    record Value(String name, String export, T type, String expression) {}
 
     record Field(String name, T type) {}
 
     record Ctor(String name, boolean inlineRecord, List<Field> args) {}
 
-    /** kind: record, variant or abstract; repr: regular, float or unboxed. */
+    /** kind: record, variant or abstract; repr: regular, float, unboxed or module. */
     record Decl(String name, List<String> params, String kind, String repr, List<Field> fields, List<Ctor> ctors) {}
 
-    record Description(List<Value> values, Map<String, Decl> decls) {}
+    record Description(List<Value> values, Map<String, Decl> decls, List<Ctor> exceptions) {}
 
     static Description describe(String text) {
         List<Value> values = new ArrayList<>();
         Map<String, Decl> decls = new LinkedHashMap<>();
+        List<Ctor> exceptions = new ArrayList<>();
         for (Object o : parse(text)) {
             List<Object> l = list(o);
             switch ((String) l.get(0)) {
-                case "value" -> values.add(new Value((String) l.get(1), (String) l.get(2), T.of(l.get(4))));
+                case "value" -> values.add(new Value((String) l.get(1), (String) l.get(2), T.of(l.get(4)), null));
+                case "wrapper" -> values.add(new Value((String) l.get(1), "", T.of(l.get(3)), (String) l.get(2)));
+                case "exception" -> exceptions.add(new Ctor((String) l.get(1), false, fields(l.subList(2, l.size()))));
                 case "type" -> {
                     String name = (String) l.get(1);
                     List<String> params = new ArrayList<>();
@@ -175,7 +178,7 @@ final class JavaExport {
                 default -> throw new ToolException("bad module description: " + l.get(0));
             }
         }
-        return new Description(values, decls);
+        return new Description(values, decls, exceptions);
     }
 
     private static List<Field> fields(List<Object> fs) {
@@ -292,6 +295,7 @@ final class JavaExport {
         private final Map<Value, String> javaNames = new LinkedHashMap<>();
         private final Set<Integer> tuples = new java.util.TreeSet<>();
         private final Set<Integer> functions = new java.util.TreeSet<>();
+        private final Map<Ctor, String> exceptions = new LinkedHashMap<>();
         private int fresh;
         /** Type parameters of the declaration whose converters are being generated. */
         private List<String> declParams = List.of();
@@ -327,6 +331,21 @@ final class JavaExport {
                 used.add(n);
                 typeNames.put(decl.name, n);
             }
+            for (Decl decl : d.decls.values()) {
+                if (decl.repr.equals("module") && !supportedFields(decl.fields)) {
+                    warnings.add("java: skipping module type " + decl.name + " (unsupported or polymorphic member)");
+                    typeNames.remove(decl.name);
+                }
+            }
+            for (Ctor ex : d.exceptions) {
+                if (!supportedFields(ex.args)) {
+                    warnings.add("java: leaving " + ex.name + " as OCamlError (unsupported payload)");
+                    continue;
+                }
+                String name = camel(ex.name) + "Exception";
+                while (!used.add(name)) name += "_";
+                exceptions.put(ex, name);
+            }
             boolean marked = d.values.stream().anyMatch(v -> !v.export.isEmpty());
             Set<String> names = new java.util.HashSet<>();
             for (Value v : d.values) {
@@ -345,6 +364,15 @@ final class JavaExport {
             }
         }
 
+        private boolean supportedFields(List<Field> fields) {
+            Set<String> vars = new java.util.HashSet<>();
+            for (Field f : fields) {
+                collectVars(f.type, vars);
+                if (!vars.isEmpty() || unsupported(f.type, new java.util.HashSet<>()) != null) return false;
+            }
+            return true;
+        }
+
         /** Why a type cannot cross to Java, or null. */
         private String unsupported(T t, Set<String> seen) {
             switch (t.kind) {
@@ -352,7 +380,7 @@ final class JavaExport {
                     return "its type mentions " + t.atom(0) + ", which has no Java mapping";
                 case "named": {
                     Decl decl = d.decls.get(t.atom(0));
-                    if (decl == null) return "type " + t.atom(0) + " is not described";
+                    if (decl == null || !typeNames.containsKey(decl.name)) return "type " + t.atom(0) + " is not described";
                     if (seen.add(decl.name)) {
                         for (Field f : decl.fields) { String w = unsupported(f.type, seen); if (w != null) return w; }
                         for (Ctor c : decl.ctors) for (Field f : c.args) { String w = unsupported(f.type, seen); if (w != null) return w; }
@@ -387,13 +415,22 @@ final class JavaExport {
             }
             sb.append("    | _ -> invalid_arg \"ocamlj.closure: arity\")\n\n");
             for (Value v : exported) {
-                String ocaml = p.javaModule + "." + v.name;
+                String ocaml = v.expression != null ? v.expression : p.javaModule + "." + v.name;
                 String key = cls + "." + javaNames.get(v);
                 if (v.type.kind.equals("arrow")) {
                     sb.append("let () = Callback.register \"").append(key).append("\" ").append(ocaml).append('\n');
                 } else {
                     sb.append("let () = Callback.register \"").append(key).append("\" (fun () -> ").append(ocaml).append(")\n");
                 }
+            }
+            if (!exceptions.isEmpty()) {
+                sb.append("let () = Callback.register \"").append(cls).append(".$exception\" (function\n");
+                int index = 0;
+                for (Ctor ex : exceptions.keySet()) {
+                    sb.append("  | ").append(p.javaModule).append('.').append(ex.name)
+                            .append(ex.args.isEmpty() ? "" : " _").append(" -> ").append(index++).append('\n');
+                }
+                sb.append("  | _ -> -1)\n");
             }
             return sb.toString();
         }
@@ -402,9 +439,19 @@ final class JavaExport {
 
         String facade() {
             StringBuilder body = new StringBuilder();
+            body.append("    private static final class $Entries {\n");
+            for (Value v : exported) {
+                String name = javaNames.get(v);
+                body.append("        static final OCamlBridge.Entry ").append(name)
+                        .append(" = b().bind(\"").append(cls).append('.').append(name).append("\");\n");
+            }
+            body.append("    }\n");
+            if (!exceptions.isEmpty()) exceptionTypes(body);
             for (Value v : exported) method(body, v);
             StringBuilder types = new StringBuilder();
-            for (Decl decl : d.decls.values()) declaration(types, decl);
+            for (Decl decl : d.decls.values()) {
+                if (typeNames.containsKey(decl.name)) declaration(types, decl);
+            }
             // tuples and functions are found while generating the rest
             StringBuilder support = new StringBuilder();
             for (int n : tuples) {
@@ -442,6 +489,36 @@ final class JavaExport {
             return sb.toString();
         }
 
+        private void exceptionTypes(StringBuilder sb) {
+            String error = "org.ocaml4j.api.OCamlError";
+            StringBuilder cases = new StringBuilder();
+            int index = 0;
+            for (var entry : exceptions.entrySet()) {
+                Ctor ex = entry.getKey();
+                String name = entry.getValue();
+                sb.append("\n    public static final class ").append(name).append(" extends ").append(error).append(" {\n");
+                for (Field f : ex.args) {
+                    sb.append("        public final ").append(jtype(f.type, false)).append(' ')
+                            .append(javaIdent(f.name)).append(";\n");
+                }
+                sb.append("        private ").append(name).append("(").append(error).append(" e) {\n            super(e);\n");
+                int slot = 1; // slot zero holds the exception constructor
+                for (Field f : ex.args) {
+                    sb.append("            this.").append(javaIdent(f.name)).append(" = ")
+                            .append(toJava(f.type, "b().field(e.value(), " + slot++ + ")")).append(";\n");
+                }
+                sb.append("        }\n    }\n");
+                cases.append("            case ").append(index++).append(" -> new ").append(name).append("(e);\n");
+            }
+            sb.append("\n    private static Object invoke(OCamlBridge.Entry entry, Object... args) {\n")
+                    .append("        try { return entry.invoke(args); }\n")
+                    .append("        catch (").append(error).append(" e) { throw translate(e); }\n    }\n")
+                    .append("    private static ").append(error).append(" translate(").append(error).append(" e) {\n")
+                    .append("        return switch ((int) b().toLong(b().callRaw(\"").append(cls)
+                    .append(".$exception\", e.value()))) {\n").append(cases)
+                    .append("            default -> e;\n        };\n    }\n");
+        }
+
         private void method(StringBuilder sb, Value v) {
             List<String> labels = new ArrayList<>();
             List<T> params = new ArrayList<>();
@@ -454,7 +531,6 @@ final class JavaExport {
             LinkedHashSet<String> vars = new LinkedHashSet<>();
             collectVars(v.type, vars);
             String generics = vars.isEmpty() ? "" : "<" + String.join(", ", vars.stream().map(this::typeVar).toList()) + "> ";
-            String key = cls + "." + javaNames.get(v);
             String jname = javaNames.get(v);
             boolean anyOptional = labels.stream().anyMatch(l -> l.startsWith("?"));
             for (int variant = 0; variant < (anyOptional ? 2 : 1); variant++) {
@@ -489,8 +565,10 @@ final class JavaExport {
                 String result = r.kind.equals("unit") ? "void" : jtype(r, false);
                 sb.append("    public static ").append(generics).append(result).append(' ').append(jname).append('(')
                         .append(String.join(", ", decl)).append(") {\n");
-                String call = "b().callRaw(\"" + key + "\"" + (args.isEmpty() ? "" : ", " + String.join(", ", args)) + ")";
-                if (!v.type.kind.equals("arrow")) call = "b().callRaw(\"" + key + "\")";
+                String entry = "$Entries." + jname;
+                String arguments = String.join(", ", args);
+                String call = exceptions.isEmpty() ? entry + ".invoke(" + arguments + ")"
+                        : "invoke(" + entry + (args.isEmpty() ? "" : ", " + arguments) + ")";
                 if (r.kind.equals("unit")) sb.append("        ").append(call).append(";\n");
                 else sb.append("        return ").append(toJava(r, call)).append(";\n");
                 sb.append("    }\n");
@@ -680,13 +758,15 @@ final class JavaExport {
                 ps.add(a);
                 args.add(toOCaml(f.params.get(i), a));
             }
-            String call = "b().applyRaw(" + c + (unitParam ? ", b().unit()" : ", " + String.join(", ", args)) + ")";
+            String target = exceptions.isEmpty() ? "b().applyRaw(" + c
+                    : "invoke(argv -> b().applyRaw(" + c + ", argv)";
+            String call = target + (unitParam ? ", b().unit()" : ", " + String.join(", ", args)) + ")";
             String body = f.result.kind.equals("unit") ? "{ " + call + "; }" : toJava(f.result, call);
             String lambda = "(" + (unitParam ? "" : String.join(", ", ps)) + ") -> " + body;
             return "((Function<Object, " + functionType(t) + ">) " + c + " -> " + lambda + ").apply(" + e + ")";
         }
 
-            private void declaration(StringBuilder sb, Decl decl) {
+        private void declaration(StringBuilder sb, Decl decl) {
             declParams = decl.params;
             try {
                 declarationBody(sb, decl);

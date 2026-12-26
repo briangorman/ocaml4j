@@ -316,8 +316,28 @@ are), with records as Java records, variants as sealed interfaces, `option` as `
 as `List`, functions as `java.util.function` interfaces and abstract types as opaque handles; see
 [`examples/shapes-java`](examples/shapes-java/src/test/java/example/ShapesTest.java). With the
 compiled backend the jar carries the program as classes, loaded in a class loader of its own (so
-several OCaml libraries can share a JVM), and depends only on `ocaml4j-core`; OCaml exceptions
-arrive as `org.ocaml4j.api.OCamlError`.
+several OCaml libraries can share a JVM), and depends only on `ocaml4j-core`. The facade binds
+registered closures once on first use. Compiled calls enter the closure's code directly when
+the arity matches. Curried applications use the runtime's general application path.
+
+Exceptions declared in the exported signature generate nested subclasses of
+`org.ocaml4j.api.OCamlError`. For example, catch `Shapes.InvalidRadiusException` for
+`exception Invalid_radius of string * float` and read its `arg0` and `arg1` fields.
+Inline records keep their field names. OCaml pattern matching identifies the constructor.
+Undeclared exceptions and unsupported payloads still arrive as `OCamlError`.
+
+A local named module type containing ordinary monomorphic values and functions becomes
+a Java record in signature order. Give modules and unary functors explicit signatures
+such as `module Increment : Transform` and `module Twice (X : Transform) : Transform`.
+Java can pass either an exported module or a record with Java callbacks.
+
+```java
+Shapes.Transform plusTwo = Shapes.twice(Shapes.increment());
+Shapes.Transform plusSix = Shapes.twice(new Shapes.Transform(3, x -> x + 3));
+long result = plusSix.apply().apply(4L);  // 10
+```
+
+Nested modules, abstract type members and higher-order functors are outside this mapping.
 
 **Editors.** Select an opam switch for editor support. `ocamlj lsp` is a language server for any LSP editor: ocaml-lsp (installed into the
 project's switch on first use) plus Java. Completing `Java.Util.Concurrent.` offers the class

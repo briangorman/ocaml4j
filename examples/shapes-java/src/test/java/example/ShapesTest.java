@@ -81,6 +81,31 @@ class ShapesTest {
     }
 
     @Test
+    void modulesAndFunctors() {
+        Shapes.Transform increment = Shapes.increment();
+        assertEquals(4L, increment.apply().apply(3L));
+        Shapes.Transform twice = Shapes.twice(new Shapes.Transform(7, x -> x + 7));
+        assertEquals(14, twice.offset());
+        assertThrows(Shapes.NoShapeException.class, () -> twice.apply().apply(-1L));
+        assertEquals(17L, twice.apply().apply(3L));
+        assertEquals(5L, Shapes.twice(increment).apply().apply(3L));
+    }
+
+    @Test
+    void typedExceptions() {
+        Shapes.checkRadius(1);
+        assertThrows(Shapes.NoShapeException.class, () -> Shapes.checkRadius(0));
+        var bad = assertThrows(Shapes.InvalidRadiusException.class, () -> Shapes.checkRadius(-2));
+        assertEquals("negative", bad.arg0);
+        assertEquals(-2.0, bad.arg1);
+        assertInstanceOf(OCamlError.class, bad.getCause());
+        Point p = new Point(1, 2);
+        var error = assertThrows(Shapes.BadPointException.class, () -> Shapes.checkPoint(3, p));
+        assertEquals(3, error.index);
+        assertEquals(p, error.point);
+    }
+
+    @Test
     void exceptions() {
         OCamlError e = assertThrows(OCamlError.class, () -> Shapes.failWith("boom"));
         assertEquals("Failure", e.exceptionName());

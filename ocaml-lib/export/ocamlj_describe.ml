@@ -3,6 +3,8 @@
 
    Output: one S-expression per line.
      (value NAME EXPORT DOC TYPE)   EXPORT: "" or the [@@jvm.export] payload ("" when bare is "*")
+     (exception NAME (field NAME false T)...)
+     (wrapper NAME OCAML_EXPRESSION TYPE)
      (type NAME (PARAM...) KIND)
    TYPE:
      (int) (float) (bool) (string) (unit) (char) (bytes) (int32) (int64) (nativeint) (jobj)
@@ -11,7 +13,7 @@
      (arrow LABEL T T)  LABEL: "" | "~x" | "?x"
      (unsupported TEXT)
    KIND:
-     (record REPR (field NAME MUTABLE T)...)  REPR: regular | float | unboxed
+     (record REPR (field NAME MUTABLE T)...)  REPR: regular | float | unboxed | module
      (variant REPR (ctor NAME (tuple T...)) | (ctor NAME (record (field ...)...))...)
      (abstract) *)
 
@@ -163,6 +165,30 @@ let () =
     | _ -> failwith (!modname ^ " is not a structure")
   in
   let env = Env.add_signature sg env in
+  let modules = ref [] in
+  (* A first-class module with only ordinary values has one field per value,
+     in signature order. Reject signatures requiring type witnesses. *)
+  List.iter (function
+    | Sig_modtype (id, {mtd_type = Some (Mty_signature members); _}, Exported)
+      when members <> [] && List.for_all (function
+        | Sig_value (_, {val_kind = Val_reg; _}, Exported) -> true
+        | _ -> false) members ->
+        let name = Ident.name id in
+        let fields = List.map (function
+          | Sig_value (v, vd, _) ->
+              Printf.sprintf "(field %s false %s)" (q (Ident.name v)) (ty env (ref []) vd.val_type)
+          | _ -> assert false) members in
+        modules := (id, name) :: !modules;
+        Printf.printf "(type %s () (record module %s))\n" (q name) (String.concat " " fields)
+    | _ -> ()) sg;
+  let local = function
+    | Mty_ident (Path.Pident id) ->
+        List.find_map (fun (k, n) -> if Ident.same k id then Some n else None) !modules
+    | _ -> None in
+  let wrapper id expr typ =
+    Printf.printf "(wrapper %s %s %s)\n" (q (String.uncapitalize_ascii (Ident.name id))) (q expr) typ in
+  let qualify n = !modname ^ "." ^ n in
+  let named n = "(named " ^ q n ^ ")" in
   let values = ref [] in
   List.iter
     (function
@@ -171,6 +197,25 @@ let () =
           let doc = match attr_string "ocaml.doc" vd.val_attributes with Some s -> String.trim s | None -> "" in
           let t = ty env (ref []) vd.val_type in
           values := Printf.sprintf "(value %s %s %s %s)" (q (Ident.name id)) (q export) (q doc) t :: !values
+      | Sig_typext (id, ext, Text_exception, Exported) ->
+          let field n t = Printf.sprintf "(field %s false %s)" (q n) (ty env (ref []) t) in
+          let fields = match ext.ext_args with
+            | Cstr_tuple ts -> List.mapi (fun i -> field ("arg" ^ string_of_int i)) ts
+            | Cstr_record ls -> List.map (fun l -> field (Ident.name l.ld_id) l.ld_type) ls in
+          Printf.printf "(exception %s %s)\n" (q (Ident.name id)) (String.concat " " fields)
+      | Sig_module (id, Mp_present, md, _, Exported) ->
+          let path = qualify (Ident.name id) in
+          (match md.md_type with
+           | Mty_functor (Named (_, arg), res) ->
+               (match local arg, local res with
+                | Some a, Some r ->
+                    wrapper id (Printf.sprintf
+                      "(fun (module X : %s) -> let module R = %s(X) in (module R : %s))"
+                      (qualify a) path (qualify r))
+                      (Printf.sprintf "(arrow \"\" %s %s)" (named a) (named r))
+                | _ -> ())
+           | t -> Option.iter (fun n ->
+               wrapper id (Printf.sprintf "(module %s : %s)" path (qualify n)) (named n)) (local t))
       | _ -> ())
     sg;
   List.iter print_endline (List.rev !values);

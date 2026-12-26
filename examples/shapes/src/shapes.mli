@@ -35,3 +35,16 @@ val sum_floats : float array -> float
 val fail_with : string -> unit
 val version : string
 val java_string_length : Java.Lang.String.t -> int
+
+exception Invalid_radius of string * float
+exception No_shape
+exception Bad_point of { index : int; point : point }
+val check_radius : float -> unit
+val check_point : int -> point -> unit
+
+module type Transform = sig
+  val offset : int
+  val apply : int -> int
+end
+module Increment : Transform
+module Twice (X : Transform) : Transform

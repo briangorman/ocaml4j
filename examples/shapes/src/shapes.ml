@@ -75,10 +75,33 @@ let tree_of_list l = List.fold_left insert Leaf l
 let rec tree_map f = function Leaf -> Leaf | Node (l, v, r) -> Node (tree_map f l, f v, tree_map f r)
 let rec tree_to_list = function Leaf -> [] | Node (l, v, r) -> tree_to_list l @ (v :: tree_to_list r)
 let apply_twice f x = f (f x)
-let adder a b = a + b
+let adder a =
+  let captured = ref a in
+  fun b -> !captured + b
 let combine f l = String.concat "," (List.mapi (fun i s -> f s i) l)
 let char_code = Char.code
 let sum_floats a = Array.fold_left ( +. ) 0. a
 let fail_with msg = failwith msg
 let version = "shapes 0.1.0"
 let java_string_length s = Java.Lang.String.length s
+
+exception Invalid_radius of string * float
+exception No_shape
+exception Bad_point of { index : int; point : point }
+let check_radius r =
+  if r < 0. then raise (Invalid_radius ("negative", r))
+  else if r = 0. then raise No_shape
+let check_point index point = raise (Bad_point { index; point })
+
+module type Transform = sig
+  val offset : int
+  val apply : int -> int
+end
+module Increment = struct
+  let offset = 1
+  let apply x = x + offset
+end
+module Twice (X : Transform) = struct
+  let offset = 2 * X.offset
+  let apply x = if x < 0 then raise No_shape else X.apply (X.apply x)
+end
