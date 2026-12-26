@@ -27,10 +27,10 @@ public final class SdkCommands {
         if (!rest.isEmpty()) rest.removeFirst();
         return switch (command) {
             case "compile", "run" -> program(command, rest);
-            case "lib" -> {
-                if (rest.size() > 1) throw new ToolException("usage: lib [project-directory]");
+            case "lib", "install" -> {
+                if (rest.size() > 1) throw new ToolException("usage: " + command + " [project-directory]");
                 Path path = Path.of(rest.isEmpty() ? "." : rest.getFirst()).toAbsolutePath().normalize();
-                yield Ocamlj.run(path, new String[]{"lib"});
+                yield Ocamlj.run(path, new String[]{command.equals("install") ? "deploy" : "lib"});
             }
             case "ocamlc" -> {
                 rest.addAll(0, List.of("ocamlc", "-I", Home.root().resolve("ocaml-lib/_build").toString(), "jvm.cma"));
@@ -43,6 +43,7 @@ public final class SdkCommands {
                         java -jar ocaml4j-sdk.jar run FILE.ml ... [-- ARGS...]
                         java -jar ocaml4j-sdk.jar run DIR [-- ARGS...]
                         java -jar ocaml4j-sdk.jar lib [project-directory]
+                        java -jar ocaml4j-sdk.jar install [project-directory]
                         java -jar ocaml4j-sdk.jar ocamlc FILE.ml -o FILE.byte
                         java -jar ocaml4j-sdk.jar ocamlrun FILE.byte [ARGS...]""");
                 yield 0;

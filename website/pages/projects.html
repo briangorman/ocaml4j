@@ -63,6 +63,36 @@ See <a href="ocaml-from-java.html">OCaml from Java</a> for type mappings.</p>
 <code>.ml</code> and <code>.mli</code> files in dependency order. Use Dune for wrapped libraries,
 preprocessors, native stubs and custom rules.</p>
 
+<h2 id="library-dependencies">Use a library from another project</h2>
+<p>This example uses an SDK built from the current source tree. The
+<code>5.5.2-alpha-2</code> release predates the <code>install</code> command.
+From the arithmetic project above, install its JAR and POM into
+<code>~/.m2/repository</code> and build a second library in a sibling directory.</p>
+<pre><code>java -jar "$sdk" install
+mkdir -p ../answer/src
+cd ../answer
+echo 'let result n = Arithmetic.twice n' &gt; src/answer.ml
+cat &gt; ocamlj.toml &lt;&lt;'EOF'
+[project]
+name = "example/answer"
+
+[library]
+name = "answer"
+
+[maven]
+"example:arithmetic" = "0.1.0"
+
+[java]
+class = "example.Answer"
+module = "Answer"
+EOF
+java -jar "$sdk" lib</code></pre>
+<p>The resulting <code>target/answer-0.1.0.jar</code> exposes
+<code>example.Answer.result(21)</code>, which returns <code>42</code>.
+The SDK follows transitive dependencies in Maven POMs, reads OCaml interfaces from the JARs,
+and links the required archives in dependency order. Libraries must use the same OCaml
+version and have distinct library and top-level module names.</p>
+
 <h2>Dune projects</h2>
 <p><code>ocamlj</code> does not replace your build. It works alongside your
 <code>dune-project</code>:</p>

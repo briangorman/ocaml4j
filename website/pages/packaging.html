@@ -11,6 +11,10 @@ published to a Maven repository. Jars run with plain <code>java -jar</code>.</p>
 <tr><td><code>ocamlj deploy</code></td><td>The <code>lib</code> jar, installed into <code>~/.m2</code> or deployed with <code>--repository URL</code></td><td>Publishing</td></tr>
 </table>
 
+<p>In builds from the current source tree, compiled Java facades, thin application JARs and
+standalone JARs include classes for the OCaml standard library modules linked into the program.
+Shared runtime helpers stay in the JAR. This filtering applies only to the compiled backend.</p>
+
 <h2>What is in an uberjar</h2>
 <ul>
   <li><strong>The program.</strong> With the compiled backend these are JVM classes, with a

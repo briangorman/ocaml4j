@@ -74,6 +74,23 @@ With no `dune-project` or `dune` file at the project root and no `dune` file in 
 directory, `ocamlj` uses `ocamldep` to order the `.ml` and `.mli` files. Each file defines
 a top-level module. Dune wrapping, preprocessing, native stubs and custom rules require a Dune project.
 
+### Use one OCaml library from another
+
+With an SDK built from this checkout, run `java -jar "$sdk" install` in the arithmetic
+project above. This installs the JAR and POM in `~/.m2/repository`. The published
+`5.5.2-alpha-2` SDK predates this command.
+
+In a second library, add the dependency to `ocamlj.toml` and call `Arithmetic.twice 21`
+from an OCaml module. Build the second library with `java -jar "$sdk" lib`.
+
+```toml
+[maven]
+"example:arithmetic" = "0.1.0"
+```
+
+The SDK resolves transitive dependencies and orders their OCaml archives for linking.
+Use the same OCaml version throughout and unique top-level module names across libraries.
+
 ## Build with Maven
 
 The [Maven example](examples/maven-build/) reads the Java version from OCaml using a generated binding.

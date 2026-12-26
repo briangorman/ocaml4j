@@ -15,6 +15,7 @@ import org.eclipse.aether.artifact.Artifact;
 import org.eclipse.aether.artifact.DefaultArtifact;
 import org.eclipse.aether.collection.CollectRequest;
 import org.eclipse.aether.graph.Dependency;
+import org.eclipse.aether.graph.Exclusion;
 import org.eclipse.aether.repository.RemoteRepository;
 import org.eclipse.aether.resolution.ArtifactRequest;
 import org.eclipse.aether.resolution.ArtifactResult;
@@ -58,9 +59,14 @@ final class MavenDeps {
         return withSession((system, session) -> {
             CollectRequest collect = new CollectRequest();
             collect.setRepositories(List.of(CENTRAL));
+            // Published facades declare these for plain Java consumers. The SDK
+            // supplies its own runtime, including when building entirely offline.
+            var provided = List.of(new Exclusion("org.ocaml4j", "ocaml4j-core", "*", "*"),
+                    new Exclusion("org.ocaml4j", "ocaml4j-launcher", "*", "*"),
+                    new Exclusion("org.ocaml4j", "ocaml4j-runtime", "*", "*"));
             for (var e : deps.entrySet()) {
                 collect.addDependency(new Dependency(new DefaultArtifact(e.getKey() + ":" + e.getValue()),
-                        JavaScopes.RUNTIME));
+                        JavaScopes.RUNTIME, false, provided));
             }
             try {
                 DependencyResult r = system.resolveDependencies(session,

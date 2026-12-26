@@ -99,7 +99,7 @@ final class Packager {
             putRuntimeProperties(out, p);
             seen.add("ocaml/runtime.properties");
         } else {
-            for (Path d : classDirs(compiled)) putDirectory(out, d, seen);
+            for (Path d : classDirs(compiled)) putDirectory(out, d, seen, compiled::packageFile);
         }
     }
 
@@ -216,8 +216,13 @@ final class Packager {
 
     /** The contents of a classes directory (the project's Java stubs) as jar entries. */
     private static void putDirectory(JarOutputStream out, Path dir, Set<String> seen) throws IOException {
+        putDirectory(out, dir, seen, file -> true);
+    }
+
+    private static void putDirectory(JarOutputStream out, Path dir, Set<String> seen,
+                                     java.util.function.Predicate<Path> include) throws IOException {
         try (var files = Files.walk(dir)) {
-            for (Path f : files.filter(Files::isRegularFile).sorted().toList()) {
+            for (Path f : files.filter(Files::isRegularFile).filter(include).sorted().toList()) {
                 String name = dir.relativize(f).toString().replace(java.io.File.separatorChar, '/');
                 if (seen.add(name)) putEntry(out, name, Files.readAllBytes(f));
             }

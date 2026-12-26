@@ -93,6 +93,16 @@ mv ocamlj-with-dependencies.toml ocamlj.toml
 cmp "$scratch/java-home/.m2/repository/sdk/first/shared/0.0.1/shared-0.0.1.jar" target/lib/shared-0.0.1.jar
 cmp "$scratch/java-home/.m2/repository/sdk/second/shared/0.0.1/shared-0.0.1.jar" target/lib/2-shared-0.0.1.jar
 "$cap" -m 4G -t 300 java -Xmx2g -jar target/smoke-0.1.0.jar
+"$cap" -m 6G -t 600 ocamlj uberjar
+"$cap" -m 4G -t 300 java -Xmx2g -jar target/smoke-0.1.0-standalone.jar
+for app in target/smoke-0.1.0{,-standalone}.jar; do
+    jar tf "$app" > contents
+    grep -Fxq 'M_Stdlib.class' contents
+    if grep -Eq '^M_Dynlink([.$])' contents; then
+        echo "unused Dynlink classes in $app" >&2
+        exit 1
+    fi
+done
 }
 
 if [[ -x "$sdk/toolchain/bin/dune" ]]; then test_application; fi
@@ -106,8 +116,10 @@ if [[ -x "$sdk/toolchain/bin/dune" ]]; then
 fi
 # Require dependency sorting and interface compilation in either mode.
 echo 'let times n m = n * m' > src/multiply.ml
-echo 'val twice : int -> int' > src/arithmetic.mli
+echo 'type t = int
+val twice : int -> int' > src/arithmetic.mli
 cat > src/arithmetic.ml <<'EOF'
+type t = int
 let twice n = Multiply.times n 2
 EOF
 cat > ocamlj.toml <<'EOF'
@@ -125,7 +137,7 @@ class = "sdk.smoke.Arithmetic"
 twice = { ocaml = "Arithmetic.twice", type = "int -> int" }
 EOF
 if [[ "$archive" == *.jar ]]; then
-    run_sdk lib .
+    run_sdk install .
 else
     "$cap" -m 6G -t 600 ocamlj lib
 fi
@@ -150,5 +162,69 @@ libs="target/arithmetic-0.0.1.jar:$sdk/launcher/target/lib/*"
 "$cap" -m 4G -t 300 java -Xmx2g --enable-native-access=ALL-UNNAMED \
     --add-exports=java.base/jdk.internal.vm=ALL-UNNAMED \
     --add-exports=java.base/jdk.internal.access=ALL-UNNAMED -cp ".:$libs" Consumer
+
+if [[ "$archive" == *.jar ]]; then
+    grep -Fq '/M_Stdlib.class' contents
+    if grep -Eq '/M_Stdlib__Map([.$])' contents; then
+        echo "unused Map classes in compiled library" >&2
+        exit 1
+    fi
+    # The dependency sorts after its consumer. Resolve both the transitive
+    # module and its type alias through the installed POM and OCaml metadata.
+    cd "$scratch/work"
+    mkdir -p adder/src answer/src
+    echo 'let add (n : Arithmetic.t) = Arithmetic.twice n' > adder/src/adder.ml
+    cat > adder/ocamlj.toml <<'EOF'
+[project]
+name = "sdk.smoke/adder"
+version = "0.0.1"
+[library]
+name = "adder"
+[maven]
+"sdk.smoke:arithmetic" = "0.0.1"
+EOF
+    run_sdk install adder
+    if grep -Fq 'ocaml4j-launcher' adder/target/adder-0.0.1.pom; then
+        echo "OCaml-only library pulled in the interpreter" >&2
+        exit 1
+    fi
+    cd answer
+    echo 'let result (n : Arithmetic.t) = Adder.add n' > src/answer.ml
+    cat > ocamlj.toml <<'EOF'
+[project]
+name = "sdk.smoke/answer"
+version = "0.0.1"
+[library]
+name = "answer"
+[maven]
+"sdk.smoke:adder" = "0.0.1"
+[java]
+class = "sdk.smoke.Answer"
+module = "Answer"
+EOF
+    run_sdk lib .
+    cat > Check.java <<'EOF'
+class Check {
+    public static void main(String[] args) {
+        if (sdk.smoke.Answer.result(21) != 42) throw new AssertionError();
+    }
+}
+EOF
+    libs="target/answer-0.0.1.jar:$sdk/launcher/target/lib/*"
+    "$cap" -m 4G -t 300 javac -cp "$libs" Check.java
+    "$cap" -m 4G -t 300 java -Xmx2g --enable-native-access=ALL-UNNAMED \
+        --add-exports=java.base/jdk.internal.vm=ALL-UNNAMED \
+        --add-exports=java.base/jdk.internal.access=ALL-UNNAMED -cp ".:$libs" Check
+    echo 'let twice n = n' > src/arithmetic.ml
+    if run_sdk lib . > conflict.log 2>&1; then exit 1; fi
+    grep -Fq 'Duplicate OCaml module Arithmetic' conflict.log
+
+    # Dropping the direct dependency must remove it and its transitive modules.
+    mv src/arithmetic.ml shadow.ml
+    sed '/^"sdk.smoke:adder"/d' ocamlj.toml > without-deps.toml
+    mv without-deps.toml ocamlj.toml
+    if run_sdk lib . > missing.log 2>&1; then exit 1; fi
+    grep -Fq 'Unbound module Arithmetic' missing.log
+fi
 
 if [[ -e "$OCAMLJ_OPAM_ATTEMPT" ]]; then echo "SDK unexpectedly invoked opam" >&2; exit 1; fi

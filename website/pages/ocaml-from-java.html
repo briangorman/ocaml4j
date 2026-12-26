@@ -64,8 +64,8 @@ isPalindrome = { ocaml = "Textstats.is_palindrome", type = "string -&gt; bool" }
 <pre><code>ocamlj lib                         <span class="c"># target/NAME-VERSION.jar and its POM</span>
 ocamlj deploy                      <span class="c"># install into ~/.m2</span>
 ocamlj deploy --repository URL     <span class="c"># or deploy to a Maven repository</span></code></pre>
-<p>With the compiled backend, the jar carries the program as JVM classes and depends only on
-<code>ocaml4j-core</code>. The jar is loaded in a class loader of its own, so several OCaml
+<p>With the compiled backend, the jar carries the program as JVM classes and uses
+<code>ocaml4j-core</code> at runtime. The POM also lists the project’s Maven dependencies. The jar is loaded in a class loader of its own, so several OCaml
 libraries can share one JVM. Each is a complete program with its own standard library and
 global state, and libraries cannot exchange OCaml values with each other. A Java application
 that needs to share values between several OCaml libraries should link them into one
@@ -74,11 +74,13 @@ artifact.</p>
 
 <h2>OCaml libraries for OCaml consumers</h2>
 <p>The same <code>[library]</code> jar works as an OCaml package. It holds the
-<code>.cma</code>, <code>.cmi</code>, <code>.cmti</code> and <code>.mli</code> files, with the
-compiler version and the library's dependencies in its POM. Another ocamlj project lists it
+<code>.cma</code>, <code>.cmi</code> and <code>.cmt</code> files, along with any
+<code>.mli</code> and <code>.cmti</code> files. The JAR records the compiler version and
+required OCaml libraries. The POM lists Maven dependencies. A consumer declares the library
 under <code>[maven]</code>, and <code>ocamlj deps</code> unpacks it as a findlib package, so
-dune sees it like any installed library. Maven acts as an OCaml package registry. A compiler
-version mismatch fails at <code>ocamlj deps</code>, not at run time.</p>
+Dune sees it like any installed library. The SDK checks the OCaml compiler version when
+resolving dependencies. See <a href="projects.html#library-dependencies">the two-library example</a>
+for a build without Dune.</p>
 
 <h2>Examples</h2>
 <ul>

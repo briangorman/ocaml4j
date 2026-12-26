@@ -123,7 +123,8 @@ public final class Ocamlj {
                 Project p = Project.find(cwd);
                 Deps d = build(p);
                 Path jar = Library.pack(p, d);
-                Log.info("wrote " + p.root.relativize(jar) + " and its POM (install with 'ocamlj deploy')");
+                String install = Boolean.getBoolean("ocamlj.portable") ? "java -jar ocaml4j-sdk.jar install" : "ocamlj deploy";
+                Log.info("wrote " + p.root.relativize(jar) + " and its POM (install with '" + install + "')");
                 yield 0;
             }
             case "deploy" -> {
@@ -191,12 +192,13 @@ public final class Ocamlj {
     }
 
     /** Resolved dependencies of a project. */
-    record Deps(Lockfile lock, List<Path> jars) {}
+    record Deps(Lockfile lock, List<Path> jars, List<Library.Dependency> libraries) {}
 
     static Deps deps(Project p, boolean update) throws IOException {
         Log.phase("deps");
         Lockfile old = update ? null : Lockfile.read(p.lockFile());
-        boolean lockMatches = old != null && sameRequests(p, old);
+        List<String> roots = p.maven.entrySet().stream().map(e -> e.getKey() + ":" + e.getValue()).sorted().toList();
+        boolean lockMatches = old != null && sameRequests(p, old, roots);
         // Maven resolution can depend on the platform (OS-activated profiles): a lock made on other
         // platforms is completed with this one's artifacts (Lockfile.withMavenFor)
         String platform = org.ocaml4j.core.Platform.id();
@@ -209,7 +211,7 @@ public final class Ocamlj {
             maven = MavenDeps.resolve(p.maven);
             // The runtime itself (ocaml4j, Truffle, polyglot) comes from the installation, not from
             // the dependencies of OCaml libraries published with `ocamlj lib`.
-            maven = maven.stream().filter(r -> !r.coords().startsWith("org.ocaml4j:")
+            maven = maven.stream().filter(r -> !r.coords().matches("org[.]ocaml4j:ocaml4j-(core|runtime|launcher):.*")
                     && !r.coords().startsWith("org.graalvm.")).toList();
         }
         Log.phase("maven resolved");
@@ -236,9 +238,9 @@ public final class Ocamlj {
         // Stub libraries are recorded by the build (their DLLS section only exists after compiling);
         // preserve the entries when the lock still matches, and drop them on re-resolution/reload.
         List<Lockfile.StublibEntry> stublibs = lockMatches ? old.stublibs : List.of();
-        Lockfile lock = resolvedHere ? new Lockfile(Project.OCAML_VERSION, RUNTIME_VERSION, old.platforms, old.maven, opam, stublibs)
+        Lockfile lock = resolvedHere ? new Lockfile(Project.OCAML_VERSION, RUNTIME_VERSION, old.platforms, old.maven, opam, stublibs, roots)
                 : lockMatches ? old.withMavenFor(platform, me)
-                : new Lockfile(Project.OCAML_VERSION, RUNTIME_VERSION, List.of(platform), me, opam, stublibs);
+                : new Lockfile(Project.OCAML_VERSION, RUNTIME_VERSION, List.of(platform), me, opam, stublibs, roots);
         if (!resolvedHere) {
             lock.write(p.lockFile());
             Log.info("wrote ocamlj.lock (" + me.size() + " Maven artifacts, " + opam.size() + " opam packages)");
@@ -249,15 +251,17 @@ public final class Ocamlj {
         Log.phase("project Java");
         Generated.write(p, projectClasses == null ? jars : concat(List.of(projectClasses), jars));
         Log.phase("bindings");
-        Library.unpackDependencies(p, jars);
+        var libraries = Library.unpackDependencies(p, maven);
         Library.writeExportsProgram(p);
         JavaExport.writeDescriber(p);
         Log.phase("deps done");
-        return new Deps(lock, jars);
+        return new Deps(lock, jars, libraries);
     }
 
     /** Whether the lockfile was produced from the current [maven]/[opam] requests. */
-    private static boolean sameRequests(Project p, Lockfile lock) {
+    private static boolean sameRequests(Project p, Lockfile lock, List<String> roots) {
+        if (lock.mavenRoots != null && !lock.mavenRoots.equals(roots)) return false;
+        if (roots.isEmpty() && !lock.maven.isEmpty()) return false;
         for (var e : p.maven.entrySet()) {
             String prefix = e.getKey() + ":";
             boolean found = lock.maven.stream().anyMatch(m -> m.coords().startsWith(prefix)
@@ -291,12 +295,12 @@ public final class Ocamlj {
     static Deps build(Project p) throws IOException {
         Deps d = deps(p, false);
         Path stubClasses = JavaStubs.compile(p, d.jars);
-        if (stubClasses != null) d = new Deps(d.lock, concat(List.of(stubClasses), d.jars));
+        if (stubClasses != null) d = new Deps(d.lock, concat(List.of(stubClasses), d.jars), d.libraries);
         if (p.directLibrary) {
-            DirectLibrary.build(p);
+            DirectLibrary.build(p, d.libraries);
             return d;
         }
-        if (p.javaModule != null) JavaExport.prepare(p);
+        if (p.javaModule != null) JavaExport.prepare(p, List.of());
         boolean hasMain = definesExecutable(p.root.resolve(p.main));
         List<String> cmd = new ArrayList<>(List.of("dune", "build", "--root", "."));
         if (hasMain || (p.libraryName == null && p.javaClass == null)) cmd.add(p.main + ".bc");
@@ -360,7 +364,7 @@ public final class Ocamlj {
             Log.info("ocamlj.lock: " + entries.size() + " C stub librar" + (entries.size() == 1 ? "y" : "ies")
                     + " (" + String.join(", ", entries.stream().map(Lockfile.StublibEntry::name).toList()) + ")");
         }
-        return new Deps(updated, d.jars);
+        return new Deps(updated, d.jars, d.libraries);
     }
 
     /** The program compiled by ocamljc when that is the project's backend, else null (the .bc is interpreted). */

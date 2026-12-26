@@ -49,11 +49,19 @@ public final class Lockfile {
     /** The platforms the Maven dependencies were resolved on (lockfiles without the field: Linux x86_64). */
     public final List<String> platforms;
     public final List<MavenEntry> maven;
+    /** Direct coordinates distinguish a removed dependency from a transitive one in the lock. */
+    final List<String> mavenRoots;
     public final List<OpamEntry> opam;
     public final List<StublibEntry> stublibs;
 
     public Lockfile(String ocaml, String runtime, List<String> platforms, List<MavenEntry> maven,
                     List<OpamEntry> opam, List<StublibEntry> stublibs) {
+        this(ocaml, runtime, platforms, maven, opam, stublibs, null);
+    }
+
+    Lockfile(String ocaml, String runtime, List<String> platforms, List<MavenEntry> maven,
+             List<OpamEntry> opam, List<StublibEntry> stublibs, List<String> mavenRoots) {
+        this.mavenRoots = mavenRoots;
         this.ocaml = ocaml;
         this.runtime = runtime;
         this.platforms = platforms;
@@ -64,7 +72,7 @@ public final class Lockfile {
 
     /** A copy with a different stub-library list (the dependency lists are unchanged). */
     public Lockfile withStublibs(List<StublibEntry> entries) {
-        return new Lockfile(ocaml, runtime, platforms, maven, opam, entries);
+        return new Lockfile(ocaml, runtime, platforms, maven, opam, entries, mavenRoots);
     }
 
     /** The Maven artifacts of one platform: the shared ones and its own. */
@@ -101,7 +109,7 @@ public final class Lockfile {
         List<String> ps = new ArrayList<>(platforms);
         if (!ps.contains(platform)) ps.add(platform);
         ps.sort(String::compareTo);
-        return new Lockfile(ocaml, runtime, ps, out, opam, stublibs);
+        return new Lockfile(ocaml, runtime, ps, out, opam, stublibs, mavenRoots);
     }
 
     /** The stub libraries recorded for one platform. */
@@ -148,7 +156,10 @@ public final class Lockfile {
         TomlArray ps = t.getArray("lock.platforms");
         for (int i = 0; ps != null && i < ps.size(); i++) platforms.add(ps.getString(i));
         if (platforms.isEmpty()) platforms.add(LEGACY_STUBLIB_PLATFORM);
-        return new Lockfile(t.getString("lock.ocaml"), t.getString("lock.runtime"), platforms, maven, opam, stublibs);
+        TomlArray roots = t.getArray("lock.maven_roots");
+        List<String> requests = roots == null ? null : new ArrayList<>();
+        if (roots != null) for (int i = 0; i < roots.size(); i++) requests.add(roots.getString(i));
+        return new Lockfile(t.getString("lock.ocaml"), t.getString("lock.runtime"), platforms, maven, opam, stublibs, requests);
     }
 
     public void write(Path file) throws IOException {
@@ -159,6 +170,10 @@ public final class Lockfile {
         sb.append("runtime = \"").append(runtime).append("\"\n");
         sb.append("platforms = [").append(String.join(", ", platforms.stream().map(q -> "\"" + q + "\"").toList()))
                 .append("]\n");
+        if (mavenRoots != null && !mavenRoots.isEmpty()) {
+            sb.append("maven_roots = [").append(String.join(", ", mavenRoots.stream()
+                    .map(q -> "\"" + q + "\"").toList())).append("]\n");
+        }
         for (MavenEntry e : maven) {
             sb.append("\n[[maven]]\ncoords = \"").append(e.coords()).append("\"\n");
             if (e.platform() != null) sb.append("platform = \"").append(e.platform()).append("\"\n");

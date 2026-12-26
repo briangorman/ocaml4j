@@ -31,11 +31,24 @@ final class Compiled {
     private Compiled() {}
 
     /** A compiled program: its class path (Main first, then units, stdlib, runtime). */
-    record Program(Path mainClasses, List<Path> unitClasses, List<Path> runtime) {
+    record Program(Path mainClasses, List<Path> unitClasses, Path stdClasses, List<Path> runtime,
+                   Set<String> unusedStdClasses) {
+        /** The linker validates the bytecode unit list against .jdeps. Remove only
+         * unlinked stdlib units and their nested classes, retaining shared helpers,
+         * metadata and all user classes. The runtime classpath itself stays intact. */
+        boolean packageFile(Path file) {
+            if (!file.getParent().equals(stdClasses)) return true;
+            String name = file.getFileName().toString();
+            if (!name.startsWith("M_") || !name.endsWith(".class")) return true;
+            int nested = name.indexOf('$');
+            return !unusedStdClasses.contains(name.substring(0, nested < 0 ? name.length() - 6 : nested));
+        }
+
         List<Path> classpath() {
             List<Path> cp = new ArrayList<>();
             cp.add(mainClasses);
             cp.addAll(unitClasses);
+            cp.add(stdClasses);
             cp.addAll(runtime);
             return cp;
         }
@@ -591,6 +604,7 @@ final class Compiled {
             for (Unit u : compiled) includes.add(u.cmt.getParent()); // interfaces only linked through types
             // last, every installed library's interfaces: a unit can name modules of a library the program
             // does not link (in types only, as ppx_inline_test_lib's config), which Translcore still looks up
+            includes.addAll(interfaceDirs(p.root.resolve(Generated.DIR).resolve("findlib"), walks));
             includes.addAll(interfaceDirs(p.toolchain.lib(), walks));
             List<String> base = new ArrayList<>();
             for (Path d : includes) base.addAll(List.of("-I", d.toString()));
@@ -661,10 +675,9 @@ final class Compiled {
                 deleteTree(stage);
             }
         }
-        List<Path> runtime = new ArrayList<>();
-        runtime.add(std.resolve("classes"));
-        runtime.addAll(runtimeJars());
-        return new Program(prog.resolve("classes"), unitClasses, runtime);
+        Set<String> unused = new HashSet<>();
+        for (String unit : stdUnits) if (!linked.contains(unit)) unused.add("M_" + mangle(unit));
+        return new Program(prog.resolve("classes"), unitClasses, std.resolve("classes"), runtimeJars(), Set.copyOf(unused));
     }
 
     /** How many ocamljc processes compile at once: OCAMLJ_JOBS, else one per processor. */

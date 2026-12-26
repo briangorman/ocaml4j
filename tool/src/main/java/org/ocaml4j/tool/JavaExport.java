@@ -207,7 +207,7 @@ final class JavaExport {
      * Builds the library and the describer, describes the module, and writes the exports program
      * (ocamlj-gen/java/) and the description (for the facade, at `ocamlj lib`).
      */
-    static void prepare(Project p) throws IOException {
+    static void prepare(Project p, List<String> includes) throws IOException {
         String describer = Generated.DIR + "/" + DESCRIBE_DIR + "/" + DESCRIBE_MAIN + ".bc";
         if (p.directLibrary) {
             Path output = Files.createDirectories(p.buildDir().resolve(Generated.DIR).resolve(DESCRIBE_DIR));
@@ -223,7 +223,7 @@ final class JavaExport {
         List<String> run = new ArrayList<>(List.of("ocamlrun", p.buildDir().resolve(describer).toString(),
                 "-I", objs.toString()));
         if (p.directLibrary) {
-            run.addAll(List.of("-I", p.buildDir().resolve("support").toString()));
+            run.addAll(includes);
         } else {
             addObjectPaths(p, objs, run);
         }

@@ -7,6 +7,7 @@ import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.Enumeration;
+import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Properties;
@@ -235,7 +236,9 @@ final class Library {
                 props.setProperty("name", p.libraryName);
                 props.setProperty("version", p.version);
                 props.setProperty("ocaml.version", Project.OCAML_VERSION);
-                props.setProperty("requires", String.join(" ", requires(p)));
+                props.setProperty("requires", String.join(" ", p.directLibrary
+                        ? d.libraries().stream().filter(Dependency::direct).map(Dependency::name).sorted().toList()
+                        : requires(p)));
                 props.setProperty("opam", String.join(" ", p.opam.keySet()));
                 // Properties.store writes a date comment: write the entries sorted, without it
                 StringBuilder sb = new StringBuilder();
@@ -255,7 +258,7 @@ final class Library {
                     for (Path dir : prog.classpath()) {
                         if (!Files.isDirectory(dir)) continue;
                         try (Stream<Path> s = Files.walk(dir)) {
-                            for (Path f : s.filter(Files::isRegularFile).sorted().toList()) {
+                            for (Path f : s.filter(Files::isRegularFile).filter(prog::packageFile).sorted().toList()) {
                                 String name = prefix + dir.relativize(f).toString().replace(java.io.File.separatorChar, '/');
                                 if (name.endsWith(".class") || name.endsWith(".properties") || name.equals(prefix + "ocaml/global-map")) {
                                     if (seen.add(name)) put(out, name, Files.readAllBytes(f));
@@ -306,9 +309,12 @@ final class Library {
      */
     static String pom(Project p) {
         StringBuilder deps = new StringBuilder();
-        String runtime = p.javaClass != null && compiled(p) ? "ocaml4j-core" : "ocaml4j-launcher";
-        deps.append("    <dependency><groupId>org.ocaml4j</groupId><artifactId>" + runtime + "</artifactId>"
-                + "<version>").append(Ocamlj.RUNTIME_VERSION).append("</version></dependency>\n");
+        // An OCaml-only archive is linked by its consumer and has no Java entry point.
+        if (p.javaClass != null) {
+            String runtime = compiled(p) ? "ocaml4j-core" : "ocaml4j-launcher";
+            deps.append("    <dependency><groupId>org.ocaml4j</groupId><artifactId>").append(runtime)
+                    .append("</artifactId><version>").append(Ocamlj.RUNTIME_VERSION).append("</version></dependency>\n");
+        }
         for (var e : p.maven.entrySet()) {
             String[] ga = e.getKey().split(":");
             deps.append("    <dependency><groupId>").append(ga[0]).append("</groupId><artifactId>").append(ga[1])
@@ -334,15 +340,18 @@ final class Library {
 
     // ------------------------------------------------------------------ consumers
 
+    record Dependency(String name, Path dir, List<String> requires, boolean direct) {}
+
     /**
      * Unpacks OCaml libraries found in resolved Maven jars into ocamlj-gen/findlib/NAME (META, .cma,
-     * .cmi, ...). Returns the findlib directory, or null when there are none.
+     * .cmi, ...). The descriptor records OCaml dependencies independently of Maven order.
      */
-    static Path unpackDependencies(Project p, List<Path> jars) throws IOException {
+    static List<Dependency> unpackDependencies(Project p, List<MavenDeps.Resolved> artifacts) throws IOException {
         Path findlib = p.root.resolve(Generated.DIR).resolve("findlib");
         if (Files.exists(findlib)) deleteTree(findlib);
-        boolean any = false;
-        for (Path j : jars) {
+        Map<String, MavenDeps.Resolved> owners = new HashMap<>();
+        for (var artifact : artifacts) {
+            Path j = artifact.file();
             if (Files.isDirectory(j) || !j.toString().endsWith(".jar")) continue;
             try (JarFile jf = new JarFile(j.toFile())) {
                 for (Enumeration<? extends ZipEntry> it = jf.entries(); it.hasMoreElements(); ) {
@@ -350,25 +359,41 @@ final class Library {
                     String n = e.getName();
                     if (e.isDirectory() || !n.startsWith(LIB_DIR)) continue;
                     String rest = n.substring(LIB_DIR.length());
-                    if (rest.contains("..")) continue;
+                    String[] parts = rest.split("/", -1);
+                    if (parts.length != 2 || !parts[0].matches("[a-zA-Z0-9_][a-zA-Z0-9_.-]*")
+                            || parts[1].isEmpty() || rest.contains("..") || rest.contains("\\") || parts[1].equals(".")) {
+                        throw new ToolException("Invalid OCaml library entry " + n + " in " + j);
+                    }
+                    var previous = owners.putIfAbsent(parts[0], artifact);
+                    if (previous != null && previous != artifact) {
+                        throw new ToolException("Duplicate OCaml library " + parts[0] + " in "
+                                + previous.coords() + " and " + artifact.coords());
+                    }
                     Path dest = findlib.resolve(rest);
                     Files.createDirectories(dest.getParent());
                     try (InputStream in = jf.getInputStream(e)) {
-                        Files.write(dest, in.readAllBytes());
+                        Files.copy(in, dest);
                     }
-                    any = true;
                 }
             }
         }
-        if (!any) return null;
+        if (owners.isEmpty()) return List.of();
+        List<Dependency> libraries = new ArrayList<>();
         try (Stream<Path> libs = Files.list(findlib)) {
-            for (Path dir : libs.toList()) {
+            for (Path dir : libs.sorted().toList()) {
                 Path desc = dir.resolve(DESCRIPTOR);
                 Properties props = new Properties();
                 try (InputStream in = Files.newInputStream(desc)) {
                     props.load(in);
                 }
                 String name = props.getProperty("name");
+                if (!dir.getFileName().toString().equals(name) || !Files.isRegularFile(dir.resolve(name + ".cma"))) {
+                    throw new ToolException("Invalid OCaml library metadata or missing archive in " + dir);
+                }
+                String[] coords = owners.get(name).coords().split(":");
+                String requires = props.getProperty("requires", "").strip();
+                libraries.add(new Dependency(name, dir, requires.isEmpty() ? List.of() : List.of(requires.split("\\s+")),
+                        p.maven.containsKey(coords[0] + ":" + coords[1])));
                 String ocaml = props.getProperty("ocaml.version");
                 if (!Project.OCAML_VERSION.equals(ocaml)) {
                     throw new ToolException("OCaml library " + name + " was compiled with OCaml " + ocaml + ", this project uses "
@@ -386,7 +411,7 @@ final class Library {
                         + "archive(byte) = \"" + name + ".cma\"\n");
             }
         }
-        return findlib;
+        return libraries;
     }
 
     /** OCAMLPATH for dune: unpacked Maven OCaml libraries first, then the opam switch. */
